@@ -1,0 +1,140 @@
+"""Connexion, déconnexion et création de compte citoyen (BF1)."""
+import re
+import secrets
+from datetime import date
+
+from flask import (Blueprint, current_app, flash, redirect, render_template, request, session,
+                   url_for)
+
+from ..extensions import db
+from ..models import Citoyen, Personne, Sexe, Utilisateur
+from ..security import page_accueil_pour, utilisateur_courant
+from ..services import envoyer_email_simule
+from ..utils import cni_valide, meme_nom, nettoyer_cni, parse_date, texte
+
+bp = Blueprint("auth", __name__)
+
+COMPTES_DEMO = [
+    ("Citoyenne", "CIT-48213", "Citoyen@2026", "Marie Claire Ngo Bayiha"),
+    ("Citoyen bloqué (RG5)", "CIT-30571", "Citoyen@2026", "Jean-Pierre Mbarga"),
+    ("Agent autorisé", "AGT-2041", "Agent@2026", "Thomas Ewane"),
+    ("Agent sans permission", "AGT-2057", "Agent@2026", "Nadine Fouda"),
+    ("Super administrateur", "ADM-0001", "Admin@2026", "Paul Essomba"),
+]
+
+
+@bp.route("/")
+def index():
+    user = utilisateur_courant()
+    return redirect(page_accueil_pour(user) if user else url_for("auth.connexion"))
+
+
+@bp.route("/connexion", methods=["GET", "POST"])
+def connexion():
+    user = utilisateur_courant()
+    if user:
+        return redirect(page_accueil_pour(user))
+    identifiant = ""
+    if request.method == "POST":
+        identifiant = texte(request.form.get("login"), 30).upper()
+        mot_de_passe = request.form.get("mot_de_passe", "")
+        candidat = Utilisateur.query.filter_by(login=identifiant).first()
+        if candidat is None or not candidat.verifier_mot_de_passe(mot_de_passe):
+            flash("Identifiant ou mot de passe incorrect.", "erreur")
+        elif not candidat.est_actif:
+            flash("Ce compte est inactif : il ne peut plus se connecter. "
+                  "Adressez-vous au centre d'état civil.", "erreur")
+        else:
+            session.clear()
+            session["uid"] = candidat.id
+            suivant = request.args.get("suivant", "")
+            if suivant.startswith("/") and not suivant.startswith("//"):
+                return redirect(suivant)
+            return redirect(page_accueil_pour(candidat))
+    return render_template("auth/connexion.html", identifiant=identifiant, comptes_demo=COMPTES_DEMO)
+
+
+@bp.route("/deconnexion", methods=["POST"])
+def deconnexion():
+    session.clear()
+    flash("Vous êtes déconnecté.", "info")
+    return redirect(url_for("auth.connexion"))
+
+
+def _generer_login_citoyen():
+    while True:
+        login = f"CIT-{secrets.randbelow(90000) + 10000}"
+        if not Utilisateur.query.filter_by(login=login).first():
+            return login
+
+
+def _lire_inscription(form):
+    donnees = {
+        "nom": texte(form.get("nom"), 80).upper(),
+        "prenoms": texte(form.get("prenoms"), 120),
+        "sexe": form.get("sexe", ""),
+        "date_naissance": form.get("date_naissance", ""),
+        "lieu_naissance": texte(form.get("lieu_naissance"), 120),
+        "cni": nettoyer_cni(form.get("cni")),
+        "telephone": texte(form.get("telephone"), 30),
+        "email": texte(form.get("email"), 120).lower(),
+    }
+    erreurs = {}
+    if not donnees["nom"]:
+        erreurs["nom"] = "Indiquez votre nom."
+    if not donnees["prenoms"]:
+        erreurs["prenoms"] = "Indiquez vos prénoms."
+    if donnees["sexe"] not in ("M", "F"):
+        erreurs["sexe"] = "Indiquez votre sexe."
+    naissance = parse_date(donnees["date_naissance"])
+    if naissance is None or naissance > date.today():
+        erreurs["date_naissance"] = "Indiquez une date de naissance valide."
+    if not donnees["lieu_naissance"]:
+        erreurs["lieu_naissance"] = "Indiquez votre lieu de naissance."
+    if not cni_valide(donnees["cni"]):
+        erreurs["cni"] = "Le numéro de CNI doit contenir 8 à 12 chiffres."
+    if donnees["telephone"] and not re.fullmatch(r"\+?[0-9 ]{8,18}", donnees["telephone"]):
+        erreurs["telephone"] = "Numéro de téléphone invalide."
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", donnees["email"]):
+        erreurs["email"] = "Adresse e-mail invalide."
+    return donnees, naissance, erreurs
+
+
+@bp.route("/inscription", methods=["GET", "POST"])
+def inscription():
+    if utilisateur_courant():
+        return redirect(page_accueil_pour(utilisateur_courant()))
+    donnees, erreurs, etape = {}, {}, 0
+    if request.method == "POST":
+        donnees, naissance, erreurs = _lire_inscription(request.form)
+        sexe = Sexe.MASCULIN if donnees["sexe"] == "M" else Sexe.FEMININ
+        if not erreurs:
+            personne = Personne.query.filter_by(numero_cni=donnees["cni"]).first()
+            if personne is not None:
+                if personne.compte is not None:
+                    erreurs["cni"] = "Un compte existe déjà pour ce numéro de CNI."
+                elif not meme_nom(personne.nom, donnees["nom"]) or personne.sexe != sexe:
+                    erreurs["cni"] = "Ce numéro de CNI correspond à une autre identité."
+        if not erreurs:
+            if personne is None:
+                personne = Personne(numero_cni=donnees["cni"], nom=donnees["nom"],
+                                    prenoms=donnees["prenoms"], sexe=sexe,
+                                    date_naissance=naissance, lieu_naissance=donnees["lieu_naissance"])
+                db.session.add(personne)
+            mot_de_passe = Utilisateur.generer_mot_de_passe()       # RG1
+            citoyen = Citoyen(login=_generer_login_citoyen(), personne=personne,
+                              telephone=donnees["telephone"], email=donnees["email"])
+            citoyen.definir_mot_de_passe(mot_de_passe)
+            db.session.add(citoyen)
+            db.session.commit()
+            envoyer_email_simule(
+                donnees["email"], "Votre compte - Gestion de l'état civil",
+                f"Bonjour {personne.nom_complet},\nIdentifiant : {citoyen.login}\n"
+                f"Mot de passe : {mot_de_passe}\nConservez ce mot de passe.")
+            session.clear()
+            session["uid"] = citoyen.id
+            return render_template("auth/identifiants.html", login=citoyen.login,
+                                   mot_de_passe=mot_de_passe, email=donnees["email"],
+                                   titre="Votre compte est créé", citoyen=True)
+        etape = 0
+    return render_template("auth/inscription.html", form=donnees, erreurs=erreurs, etape=etape)
