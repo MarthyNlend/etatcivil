@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icon, flashs %}
+{% block corps %}
+<div class="app-citoyen">
+  {{ flashs() }}
+  {% block contenu %}{% endblock %}
+  {% if not sans_nav %}
+  <nav class="nav-bas" aria-label="Navigation principale">
+    <a href="{{ url_for('citoyen.accueil') }}" class="{{ 'actif' if onglet == 'accueil' }}">{{ icon('home') }}Accueil</a>
+    <a href="{{ url_for('citoyen.demandes') }}" class="{{ 'actif' if onglet == 'demandes' }}">{{ icon('doc') }}Demandes</a>
+    <a href="{{ url_for('citoyen.rendez_vous') }}" class="{{ 'actif' if onglet == 'rdv' }}">{{ icon('calendar') }}Rendez-vous</a>
+    <a href="{{ url_for('citoyen.actes') }}" class="{{ 'actif' if onglet == 'actes' }}">{{ icon('acte') }}Actes</a>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

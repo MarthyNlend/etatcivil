@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icon, flashs, csrf, champ %}
+{% block titre %}Créer mon compte{% endblock %}
+{% block corps %}
+<main class="page-auth">
+  <div class="barre-haut">
+    <a class="retour" href="{{ url_for('auth.connexion') }}" aria-label="Retour">{{ icon('retour') }}</a>
+    <span class="etape-info"></span><span style="width:46px"></span>
+  </div>
+  <form method="post" data-stepper data-start="{{ 3 if erreurs else 0 }}" novalidate>
+    {{ csrf() }}
+    <div class="progres"></div>
+    {% if erreurs %}<div class="note bad" role="alert">{{ icon('info') }}<div>{% for m in erreurs.values() %}{{ m }}<br>{% endfor %}</div></div>{% endif %}
+
+    <section class="step" data-titre="Votre identité">
+      <div class="muted small" style="font-weight:700;color:var(--violet)">Créer mon compte</div>
+      <h1>Votre identité</h1>
+      <p class="muted">Telle qu'elle figure sur votre carte nationale d'identité.</p>
+      {{ champ('nom', 'Nom', form, placeholder='Ex. NGO BAYIHA') }}
+      {{ champ('prenoms', 'Prénoms', form, placeholder='Ex. Marie Claire') }}
+      <label class="lbl">Sexe</label>
+      <div class="seg">
+        <input type="radio" name="sexe" id="sx-f" value="F" data-label="Sexe" data-texte="Féminin" required {{ 'checked' if form.get('sexe') == 'F' }}><label for="sx-f">Femme</label>
+        <input type="radio" name="sexe" id="sx-m" value="M" data-label="Sexe" data-texte="Masculin" {{ 'checked' if form.get('sexe') == 'M' }}><label for="sx-m">Homme</label>
+      </div>
+      {{ champ('date_naissance', 'Date de naissance', form, type='date') }}
+      {{ champ('lieu_naissance', 'Lieu de naissance', form, placeholder='Ex. : Douala') }}
+    </section>
+
+    <section class="step" data-titre="Pièce d'identité">
+      <h1>Pièce d'identité</h1>
+      <p class="muted">Votre numéro de CNI identifie votre personne de façon unique dans l'application.</p>
+      {{ champ('cni', 'Numéro de CNI', form, placeholder='Ex. 1 234 567 89', aide='8 à 12 chiffres.', extra='inputmode="numeric"') }}
+    </section>
+
+    <section class="step" data-titre="Contact">
+      <h1>Vos coordonnées</h1>
+      <p class="muted">Votre identifiant et votre mot de passe vous seront aussi envoyés par e-mail.</p>
+      {{ champ('telephone', 'Téléphone', form, type='tel', requis=False, placeholder='+237 6 77 12 34 56') }}
+      {{ champ('email', 'Adresse e-mail', form, type='email', placeholder='nom@exemple.cm') }}
+    </section>
+
+    <section class="step" data-titre="Récapitulatif">
+      <h1>Récapitulatif</h1>
+      <p class="muted">Vérifiez vos informations. Pour les corriger plus tard, il faudra vous adresser au centre d'état civil.</p>
+      <div class="recap" data-recap></div>
+      <div class="note violet">{{ icon('lock') }}<span>Le mot de passe est généré automatiquement par le système et ne vous sera affiché qu'une seule fois.</span></div>
+    </section>
+
+    <div class="actions-bas">
+      <button type="button" class="btn" data-precedent>Précédent</button>
+      <button type="button" class="btn btn-primary" data-suivant>Continuer</button>
+      <button type="submit" class="btn btn-primary" data-envoyer>Créer mon compte</button>
+    </div>
+  </form>
+</main>
+{% endblock %}

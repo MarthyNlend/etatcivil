@@ -1,0 +1,43 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip %}
+{% set section = 'tableau' %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<div class="contenu-tete">
+  <div><h1>Tableau de bord</h1><span class="muted">{{ aujourdhui|jour_long }} {{ aujourdhui|date_fr }} · Centre d'état civil de Douala 1er</span></div>
+  <form class="recherche" action="{{ url_for('agent.demandes') }}" method="get">
+    <input class="input" name="q" placeholder="Rechercher par référence (ex. NAI-2026-000201)" size="38" aria-label="Rechercher une demande par référence">
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('search', 18) }} Rechercher</button>
+  </form>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><span class="chip chip-info eti">Enregistrées</span><b>{{ compte[StatutDemande.ENREGISTREE] }}</b><span>nouvelles demandes</span></div>
+  <div class="kpi"><span class="chip chip-warn eti">Formalités à faire</span><b>{{ compte[StatutDemande.RDV_PRIS] }}</b><span>en attente du citoyen</span></div>
+  <div class="kpi"><span class="chip chip-blue eti">En vérification</span><b>{{ compte[StatutDemande.EN_VERIFICATION] }}</b><span>dossiers à valider</span></div>
+  <div class="kpi"><span class="chip chip-ok eti">Aujourd'hui</span><b>{{ rdv_jour|length }}</b><span>rendez-vous prévus</span></div>
+  <div class="kpi"><span class="chip chip-neutral eti">Dissolutions</span><b>{{ en_attente }}</b><span>justificatifs en attente</span></div>
+</div>
+
+<div class="deux">
+  <div class="card">
+    <div class="titre-section" style="margin-top:0"><h2>Rendez-vous du jour</h2><a href="{{ url_for('agent.rendez_vous') }}">Agenda</a></div>
+    {% for r in rdv_jour %}
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bordure)">
+      <span><b>{{ r.creneau.heure_debut|heure_fr }}</b> · {{ r.demande.citoyen.nom_complet }}<br>
+        <a class="small" href="{{ url_for('agent.demande', demande_id=r.demande.id) }}">{{ r.demande.reference }}</a> <span class="muted small">· {{ r.demande.libelle_type }}</span></span>
+      {{ chip(r.statut.value, r.classe_statut) }}
+    </div>
+    {% else %}<p class="muted">Aucun rendez-vous aujourd'hui.</p>{% endfor %}
+  </div>
+  <div class="card">
+    <div class="titre-section" style="margin-top:0"><h2>Dernières demandes</h2><a href="{{ url_for('agent.demandes') }}">Tout voir</a></div>
+    <div class="table-wrap"><table class="tab">
+      <thead><tr><th>Référence</th><th>Type</th><th>Demandeur</th><th>Déposée le</th><th>Statut</th></tr></thead>
+      {% for d in dernieres %}
+      <tr><td><a href="{{ url_for('agent.demande', demande_id=d.id) }}">{{ d.reference }}</a></td><td>{{ d.libelle_type }}</td><td>{{ d.citoyen.nom_complet }}</td><td>{{ d.date_depot|date_fr }}</td><td>{{ chip(d.statut.value, d.classe_statut) }}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+</div>
+{% endblock %}

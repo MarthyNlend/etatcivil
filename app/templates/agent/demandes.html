@@ -1,0 +1,32 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip, pagination %}
+{% set section = 'demandes' %}
+{% block titre %}Demandes{% endblock %}
+{% block contenu %}
+<div class="contenu-tete">
+  <h1>Demandes</h1>
+  <form class="recherche" method="get">
+    <input class="input" name="q" value="{{ q }}" placeholder="Référence (ex. NAI-2026-000201)" size="32" aria-label="Rechercher par référence">
+    {% if statut %}<input type="hidden" name="statut" value="{{ statut }}">{% endif %}
+    {% if type_demande %}<input type="hidden" name="type" value="{{ type_demande }}">{% endif %}
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('search', 18) }} Rechercher</button>
+  </form>
+</div>
+<div class="filtres">
+  <a class="{{ 'actif' if not statut }}" href="{{ url_for('agent.demandes', q=q, type=type_demande) }}">Tous</a>
+  {% for s in StatutDemande %}<a class="{{ 'actif' if statut == s.name }}" href="{{ url_for('agent.demandes', q=q, type=type_demande, statut=s.name) }}">{{ s.value }} · {{ compte[s] }}</a>{% endfor %}
+</div>
+<div class="filtres">
+  <a class="{{ 'actif' if not type_demande }}" href="{{ url_for('agent.demandes', q=q, statut=statut) }}">Tous les types</a>
+  <a class="{{ 'actif' if type_demande == 'naissance' }}" href="{{ url_for('agent.demandes', q=q, statut=statut, type='naissance') }}">Naissance</a>
+  <a class="{{ 'actif' if type_demande == 'mariage' }}" href="{{ url_for('agent.demandes', q=q, statut=statut, type='mariage') }}">Mariage</a>
+</div>
+<div class="card"><div class="table-wrap"><table class="tab">
+  <thead><tr><th>Référence</th><th>Concerne</th><th>Type</th><th>Demandeur</th><th>Déposée le</th><th>Statut</th></tr></thead>
+  {% for d in demandes %}
+  <tr><td><a href="{{ url_for('agent.demande', demande_id=d.id) }}"><b>{{ d.reference }}</b></a></td><td>{{ d.intitule }}</td><td>{{ d.libelle_type }}</td><td>{{ d.citoyen.nom_complet }}</td><td>{{ d.date_depot|date_fr }}</td><td>{{ chip(d.statut.value, d.classe_statut) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Aucune demande ne correspond à la recherche.</td></tr>{% endfor %}
+</table></div>
+{{ pagination('agent.demandes', page, total, pour_page, q=q, statut=statut, type=type_demande) }}
+</div>
+{% endblock %}

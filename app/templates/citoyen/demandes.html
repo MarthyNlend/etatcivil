@@ -1,0 +1,28 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, chip %}
+{% set onglet = 'demandes' %}
+{% block titre %}Mes demandes{% endblock %}
+{% block contenu %}
+<h1>Mes demandes</h1>
+<div class="filtres">
+  <a class="{{ 'actif' if filtre == 'toutes' }}" href="{{ url_for('citoyen.demandes') }}">Toutes</a>
+  <a class="{{ 'actif' if filtre == 'cours' }}" href="{{ url_for('citoyen.demandes', filtre='cours') }}">En cours</a>
+  <a class="{{ 'actif' if filtre == 'terminees' }}" href="{{ url_for('citoyen.demandes', filtre='terminees') }}">Terminées</a>
+</div>
+{% if demandes %}
+<div class="liste-demandes">
+  {% for d in demandes %}
+  <a class="item" href="{{ url_for('citoyen.demande_detail', demande_id=d.id) }}">
+    <span><span style="font-weight:600">{{ d.libelle_type }} · {{ d.intitule }}</span><br><span class="muted small">{{ d.reference }} · {{ d.date_depot|date_fr }}</span></span>
+    {{ chip(d.statut.value, d.classe_statut) }}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card plat muted">Aucune demande dans cette liste.</div>
+{% endif %}
+<div class="row2" style="margin-top:18px">
+  <a class="btn btn-primary" href="{{ url_for('citoyen.nouvelle_naissance') }}">{{ icon('baby') }} Naissance</a>
+  <a class="btn btn-primary" href="{{ url_for('citoyen.nouvelle_mariage') }}">{{ icon('heart') }} Mariage</a>
+</div>
+{% endblock %}

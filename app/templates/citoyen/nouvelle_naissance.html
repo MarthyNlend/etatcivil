@@ -1,0 +1,76 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, csrf, champ %}
+{% set sans_nav = True %}
+{% block titre %}Acte de naissance{% endblock %}
+{% block contenu %}
+<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.accueil') }}" aria-label="Fermer">{{ icon('x') }}</a><b>Acte de naissance</b><span style="width:46px"></span></div>
+<form method="post" data-stepper data-start="{{ etape }}" novalidate>
+  {{ csrf() }}
+  <div class="progres"></div>
+  <div class="etape-info"></div>
+  {% if erreur %}<div class="note bad" role="alert">{{ icon('info') }}<span>{{ erreur }}</span></div>{% endif %}
+
+  <section class="step" data-titre="L'enfant">
+    <h1>L'enfant</h1>
+    {{ champ('enfant_nom', 'Nom', form, placeholder='Ex. NGO BAYIHA') }}
+    {{ champ('enfant_prenoms', 'Prénoms', form, placeholder='Ex. Paul Étienne') }}
+    <label class="lbl">Sexe</label>
+    <div class="seg">
+      <input type="radio" name="enfant_sexe" id="es-f" value="F" data-label="Sexe" data-texte="Féminin" required {{ 'checked' if form.get('enfant_sexe') == 'F' }}><label for="es-f">Féminin</label>
+      <input type="radio" name="enfant_sexe" id="es-m" value="M" data-label="Sexe" data-texte="Masculin" {{ 'checked' if form.get('enfant_sexe') == 'M' }}><label for="es-m">Masculin</label>
+    </div>
+    <div class="row2">
+      <div>{{ champ('enfant_date', 'Date de naissance', form, type='date', extra='max="' ~ today ~ '"') }}</div>
+      <div>{{ champ('enfant_heure', 'Heure', form, type='time') }}</div>
+    </div>
+    {{ champ('enfant_lieu', 'Lieu de naissance', form, placeholder='Ex. Hôpital Laquintinie, Douala') }}
+    <label class="check"><input type="checkbox" name="parent_moi" value="1" data-label="Je suis l'un des parents" {{ 'checked' if form.get('parent_moi') }}> Je suis l'un des parents de cet enfant</label>
+    <div class="aide">Votre identité est alors reprise automatiquement pour le père ou la mère.</div>
+  </section>
+
+  <section class="step" data-titre="Le père">
+    <h1>Le père</h1>
+    <p class="muted">Laissez vide si le père n'est pas déclaré. Sinon, renseignez tous les champs obligatoires.</p>
+    {{ champ('pere_nom', 'Nom du père', form, requis=False) }}
+    {{ champ('pere_prenoms', 'Prénoms du père', form, requis=False) }}
+    {{ champ('pere_date', 'Date de naissance du père', form, type='date', requis=False) }}
+    {{ champ('pere_lieu', 'Lieu de naissance du père', form, requis=False) }}
+    {{ champ('pere_cni', 'N° de CNI du père (facultatif)', form, requis=False, extra='inputmode="numeric"') }}
+  </section>
+
+  <section class="step" data-titre="La mère">
+    <h1>La mère</h1>
+    {{ champ('mere_nom', 'Nom de la mère', form) }}
+    {{ champ('mere_prenoms', 'Prénoms de la mère', form) }}
+    {{ champ('mere_date', 'Date de naissance de la mère', form, type='date') }}
+    {{ champ('mere_lieu', 'Lieu de naissance de la mère', form) }}
+    {{ champ('mere_cni', 'N° de CNI de la mère (facultatif)', form, requis=False, extra='inputmode="numeric"') }}
+  </section>
+
+  <section class="step" data-titre="Informations">
+    <h1>Informations complémentaires</h1>
+    <label class="lbl" for="declarant_lien">Lien du déclarant avec l'enfant</label>
+    <select class="input" id="declarant_lien" name="declarant_lien" required data-label="Déclarant">
+      {% for l in liens %}<option value="{{ l }}" {{ 'selected' if form.get('declarant_lien') == l }}>{{ l }}</option>{% endfor %}
+    </select>
+    <label class="lbl" for="centre">Centre d'état civil</label>
+    <select class="input" id="centre" name="centre" required data-label="Centre">
+      {% for c in centres %}<option value="{{ c }}" {{ 'selected' if form.get('centre') == c }}>{{ c }}</option>{% endfor %}
+    </select>
+    <label class="lbl" for="observations">Observations (facultatif)</label>
+    <textarea class="input" id="observations" name="observations" data-label="Observations" maxlength="500">{{ form.get('observations', '') }}</textarea>
+  </section>
+
+  <section class="step" data-titre="Récapitulatif">
+    <h1>Récapitulatif</h1>
+    <div class="recap" data-recap></div>
+    <div class="note violet">{{ icon('info') }}<span>À cette étape l'acte n'est pas encore disponible : après l'enregistrement, prenez rendez-vous pour les formalités en présentiel. Aucun paiement n'est géré par l'application.</span></div>
+  </section>
+
+  <div class="actions-bas">
+    <button type="button" class="btn" data-precedent>Précédent</button>
+    <button type="button" class="btn btn-primary" data-suivant>Continuer</button>
+    <button type="submit" class="btn btn-primary" data-envoyer>Enregistrer la demande</button>
+  </div>
+</form>
+{% endblock %}

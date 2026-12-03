@@ -1,0 +1,83 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip, csrf %}
+{% set section = 'demandes' %}
+{% block titre %}{{ d.reference }}{% endblock %}
+{% block contenu %}
+{% set st = d.statut.name %}
+<div class="contenu-tete">
+  <div><a class="small" href="{{ url_for('agent.demandes') }}">← Demandes</a>
+    <h1>{{ d.reference }}</h1><span class="muted">Demande d'acte de {{ d.libelle_type|lower }} · déposée le {{ d.date_depot|datetime_fr }} par {{ d.citoyen.nom_complet }} ({{ d.citoyen.login }})</span></div>
+  {{ chip(d.statut.value, d.classe_statut) }}
+</div>
+
+<div class="deux" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div>
+    <div class="card"><h2>Informations fournies par le citoyen</h2>
+    {% if d.type == 'naissance' %}
+      <div class="fiche">
+        <div><small>Enfant</small>{{ d.enfant.nom_complet }}</div><div><small>Sexe</small>{{ d.enfant.sexe.value }}</div>
+        <div><small>Né(e) le</small>{{ d.date_naissance_enfant|date_fr }} à {{ d.heure_naissance|heure_fr }}</div><div><small>Lieu</small>{{ d.lieu_naissance_enfant }}</div>
+        <div><small>Père</small>{{ d.enfant.pere.nom_complet if d.enfant.pere else 'Non déclaré' }}</div><div><small>Mère</small>{{ d.enfant.mere.nom_complet if d.enfant.mere else '—' }}</div>
+        <div><small>Déclarant</small>{{ d.declarant_lien }}</div><div><small>Centre</small>{{ d.centre }}</div>
+        {% if d.observations %}<div style="grid-column:1/-1"><small>Observations</small>{{ d.observations }}</div>{% endif %}
+      </div>
+    {% else %}
+      <div class="fiche">
+        <div><small>Futur époux</small>{{ d.epoux.nom_complet }}</div><div><small>CNI de l'époux</small>{{ d.epoux.numero_cni }} · {{ d.epoux.situation_matrimoniale }}</div>
+        <div><small>Future épouse</small>{{ d.epouse.nom_complet }}</div><div><small>CNI de l'épouse</small>{{ d.epouse.numero_cni }} · {{ d.epouse.situation_matrimoniale }}</div>
+        <div><small>Régime</small>{{ d.regime.value }}</div><div><small>Célébration prévue</small>{{ d.date_celebration|date_fr }}</div>
+        <div><small>Centre</small>{{ d.centre }}</div>
+      </div>
+    {% endif %}
+    </div>
+    {% if d.rendez_vous %}
+    <div class="card"><h2>Rendez-vous</h2>
+      {% for r in d.rendez_vous %}<div class="kv"><span>{{ r.creneau.date|jour_long }} {{ r.creneau.date|date_fr }} à {{ r.creneau.heure_debut|heure_fr }}</span><span>{{ chip(r.statut.value, r.classe_statut) }}</span></div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if d.acte %}
+    <div class="card"><h2>Acte établi</h2>
+      <div class="kv"><span>Numéro</span><span>{{ d.acte.numero_acte }}</span></div>
+      <div class="kv"><span>Établi le</span><span>{{ d.acte.date_etablissement|date_fr }}</span></div>
+      <div class="kv"><span>Disponible pour le citoyen</span><span>{{ 'Oui' if d.acte.disponible else 'Non' }}</span></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Traitement du dossier</h2>
+      <p class="muted small">Aucun paiement n'est géré par l'application : l'agent constate que les formalités financières ont été accomplies en présentiel.</p>
+
+      {% if st in ('ENREGISTREE', 'RDV_PRIS') %}
+      <form method="post" action="{{ url_for('agent.formalites', demande_id=d.id) }}">{{ csrf() }}
+        <label class="check"><input type="checkbox" name="formalites_ok"> Formalités administratives et financières vérifiées</label>
+        <button class="btn btn-primary btn-block" type="submit">Constater les formalités</button>
+      </form>
+      {% elif st == 'EN_VERIFICATION' %}
+      <div class="note">{{ icon('check') }}<span>Formalités constatées le {{ d.date_formalites|datetime_fr }}.</span></div>
+      <form method="post" action="{{ url_for('agent.valider', demande_id=d.id) }}">{{ csrf() }}
+        <button class="btn btn-primary btn-block" type="submit">Valider le dossier</button></form>
+      {% elif st == 'VALIDEE' %}
+      <div class="note">{{ icon('check') }}<span>Dossier validé le {{ d.date_validation|datetime_fr }}. L'acte n° {{ d.acte.numero_acte }} est établi.</span></div>
+      <form method="post" action="{{ url_for('agent.disponible', demande_id=d.id) }}">{{ csrf() }}
+        <button class="btn btn-primary btn-block" type="submit">Rendre l'acte disponible</button></form>
+      {% elif st == 'ACTE_DISPONIBLE' %}
+      <div class="note">{{ icon('check') }}<span>L'acte est disponible pour le citoyen depuis le {{ d.date_disponibilite|datetime_fr }}.</span></div>
+      {% else %}
+      <div class="note bad">{{ icon('x') }}<span><b>Dossier rejeté.</b> Motif : {{ d.motif_rejet }}</span></div>
+      {% endif %}
+
+      {% if st in ('ENREGISTREE', 'RDV_PRIS', 'EN_VERIFICATION') %}
+      <details style="margin-top:14px"><summary class="btn btn-danger btn-block" style="list-style:none">Rejeter le dossier</summary>
+        <form method="post" action="{{ url_for('agent.rejeter', demande_id=d.id) }}" style="margin-top:12px">{{ csrf() }}
+          <label class="lbl" for="motif" style="margin-top:0">Motif du rejet (obligatoire)</label>
+          <textarea class="input" id="motif" name="motif" required maxlength="400"></textarea>
+          <button class="btn btn-danger btn-block" style="margin-top:10px" type="submit">Confirmer le rejet</button>
+        </form></details>
+      {% endif %}
+      {% if d.agent %}<p class="muted small" style="margin-top:14px">Dernier agent : {{ d.agent.nom_complet }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

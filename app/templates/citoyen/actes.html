@@ -1,0 +1,34 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, chip %}
+{% set onglet = 'actes' %}
+{% block titre %}Mes actes{% endblock %}
+{% block contenu %}
+<h1>Mes actes</h1>
+<div class="seg" style="margin-bottom:16px">
+  <a style="all:unset;display:block;text-align:center;padding:12px 8px;border-radius:10px;font-weight:700;cursor:pointer;{{ 'background:#fff;color:#14142B;box-shadow:0 1px 2px rgba(20,20,43,.1)' if onglet_actif == 'moi' or request.args.get('onglet') != 'enfants' else 'color:#6B6B80' }}" href="{{ url_for('citoyen.actes') }}">Mes actes ({{ nb_moi }})</a>
+  <a style="all:unset;display:block;text-align:center;padding:12px 8px;border-radius:10px;font-weight:700;cursor:pointer;{{ 'background:#fff;color:#14142B;box-shadow:0 1px 2px rgba(20,20,43,.1)' if request.args.get('onglet') == 'enfants' else 'color:#6B6B80' }}" href="{{ url_for('citoyen.actes', onglet='enfants') }}">Mes enfants ({{ nb_enfants }})</a>
+</div>
+{% for a in liste %}
+<div class="card">
+  <div style="display:flex;gap:14px">
+    <span class="avatar" style="border-radius:14px;width:52px;height:52px">{{ icon('acte', 24) }}</span>
+    <div>
+      <div class="muted small" style="font-weight:700">{{ a.libelle_type }}{% if a.type == 'mariage' and not a.mariage.en_cours %} · {{ a.mariage.etat.value|lower }}{% endif %}</div>
+      {% if a.type == 'mariage' %}
+      <div style="font-size:1.2rem;font-weight:800">Avec {{ a.mariage.conjoint_de(user.personne).nom_complet }}</div>
+      {% else %}
+      <div style="font-size:1.2rem;font-weight:800">{{ a.personne.nom_complet }}</div>
+      {% endif %}
+      <div class="muted">N° {{ a.numero_acte }} · établi le {{ a.date_etablissement|date_fr }}</div>
+    </div>
+  </div>
+  <div class="row2" style="margin-top:14px">
+    <a class="btn" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ icon('eye', 18) }} Voir</a>
+    <a class="btn btn-primary" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}">{{ icon('download', 18) }} PDF</a>
+  </div>
+</div>
+{% else %}
+<div class="card plat muted">Aucun acte disponible pour le moment. Un acte apparaît ici lorsque l'administration a validé votre dossier et l'a rendu disponible.</div>
+{% endfor %}
+<div class="note">{{ icon('lock') }}<span>Seuls les actes qui vous concernent et ceux de vos enfants sont visibles ici.</span></div>
+{% endblock %}
