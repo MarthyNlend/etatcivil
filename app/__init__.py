@@ -1,0 +1,77 @@
+"""Application de gestion de l'état civil (Flask).
+
+Trois espaces : citoyen, agent d'état civil, super administrateur.
+"""
+import os
+from pathlib import Path
+
+from flask import Flask, render_template, request
+
+from . import utils
+from .extensions import db
+from .security import csrf_token, utilisateur_courant, verifier_csrf
+
+
+def create_app(config=None):
+    app = Flask(__name__, instance_relative_config=True)
+    instance = Path(app.instance_path)
+    instance.mkdir(parents=True, exist_ok=True)
+    app.config.from_mapping(
+        SECRET_KEY=os.environ.get("SECRET_KEY", "cle-de-developpement-a-changer-en-production"),
+        SQLALCHEMY_DATABASE_URI="sqlite:///" + (instance / "etatcivil.db").as_posix(),
+        MAX_CONTENT_LENGTH=6 * 1024 * 1024,
+        UPLOAD_DIR=str(instance / "justificatifs"),   # stockage protégé, hors du dossier static
+        ACTES_DIR=str(instance / "actes"),
+        OUTBOX_DIR=str(instance / "outbox"),
+        DEMO_MODE=os.environ.get("DEMO_MODE", "1") == "1",
+        CSRF_ACTIF=True,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
+    if config:
+        app.config.update(config)
+
+    db.init_app(app)
+    from . import models  # noqa: F401  (enregistre les tables)
+    with app.app_context():
+        db.create_all()
+
+    app.before_request(verifier_csrf)
+    app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES)
+    for nom, fonction in {
+        "date_fr": utils.date_fr, "heure_fr": utils.heure_fr, "datetime_fr": utils.datetime_fr,
+        "jour_court": utils.jour_court, "jour_long": utils.jour_long, "mois_annee": utils.mois_annee,
+    }.items():
+        app.jinja_env.filters[nom] = fonction
+
+    @app.context_processor
+    def contexte():
+        return {"user": utilisateur_courant(), "demo_mode": app.config["DEMO_MODE"]}
+
+    from .views import admin, agent, auth, citoyen
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(citoyen.bp)
+    app.register_blueprint(agent.bp, url_prefix="/agent")
+    app.register_blueprint(admin.bp, url_prefix="/admin")
+
+    @app.errorhandler(400)
+    def erreur_400(e):
+        return render_template("erreur.html", code=400, titre="Requête invalide",
+                               message="Le formulaire a expiré ou est invalide. Rechargez la page et réessayez."), 400
+
+    @app.errorhandler(403)
+    def erreur_403(e):
+        return render_template("erreur.html", code=403, titre="Accès refusé",
+                               message="Vous n'avez pas le droit d'accéder à cette page."), 403
+
+    @app.errorhandler(404)
+    def erreur_404(e):
+        return render_template("erreur.html", code=404, titre="Page introuvable",
+                               message="La page demandée n'existe pas ou n'est pas accessible."), 404
+
+    @app.errorhandler(413)
+    def erreur_413(e):
+        return render_template("erreur.html", code=413, titre="Fichier trop volumineux",
+                               message="Le fichier dépasse la taille maximale autorisée (5 Mo)."), 413
+
+    return app
