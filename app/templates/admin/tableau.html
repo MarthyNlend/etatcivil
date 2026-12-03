@@ -1,0 +1,21 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip %}
+{% set section = 'tableau' %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<div class="contenu-tete"><h1>Tableau de bord</h1><a class="btn btn-primary" href="{{ url_for('admin.agents') }}">{{ icon('users') }} Gérer les agents</a></div>
+<div class="kpis">
+  <div class="kpi"><span class="chip chip-info eti">Agents</span><b>{{ stats.agents }}</b><span>{{ stats.agents_actifs }} actif(s)</span></div>
+  <div class="kpi"><span class="chip chip-neutral eti">Citoyens</span><b>{{ stats.citoyens }}</b><span>comptes</span></div>
+  <div class="kpi"><span class="chip chip-blue eti">Demandes</span><b>{{ stats.demandes }}</b><span>au total</span></div>
+  <div class="kpi"><span class="chip chip-warn eti">Justificatifs</span><b>{{ stats.justificatifs }}</b><span>en attente</span></div>
+</div>
+<div class="deux" style="grid-template-columns:1fr 1fr">
+  <div class="card"><div class="titre-section" style="margin-top:0"><h2>Dernières actions des agents</h2><a href="{{ url_for('admin.journal_agents') }}">Journal</a></div>
+    {% for e in recentes %}<div class="kv"><span><b>{{ e.action }}</b><br><span class="small">{{ e.auteur.nom_complet }}</span></span><span class="muted small">{{ e.horodatage|datetime_fr }}</span></div>
+    {% else %}<p class="muted">Aucune action enregistrée.</p>{% endfor %}</div>
+  <div class="card"><div class="titre-section" style="margin-top:0"><h2>Mes dernières actions</h2><a href="{{ url_for('admin.journal_admin') }}">Journal</a></div>
+    {% for e in mes_actions %}<div class="kv"><span><b>{{ e.action }}</b><br><span class="small">{{ e.details }}</span></span><span class="muted small">{{ e.horodatage|datetime_fr }}</span></div>
+    {% else %}<p class="muted">Aucune action enregistrée.</p>{% endfor %}</div>
+</div>
+{% endblock %}

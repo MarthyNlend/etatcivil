@@ -1,0 +1,49 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, csrf %}
+{% set sans_nav = True %}
+{% block titre %}Prendre rendez-vous{% endblock %}
+{% block contenu %}
+<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.demande_detail', demande_id=demande.id) }}" aria-label="Retour">{{ icon('retour') }}</a><span></span></div>
+<h1>Prendre rendez-vous</h1>
+
+<form method="get" class="card" style="padding:12px 16px">
+  <label class="lbl" for="sel-demande" style="margin-top:0">Pour la demande</label>
+  <select class="input" id="sel-demande" name="demande" onchange="this.form.submit()">
+    {% for d in eligibles %}<option value="{{ d.id }}" {{ 'selected' if d.id == demande.id }}>{{ d.libelle_type }} · {{ d.reference }}</option>{% endfor %}
+  </select>
+</form>
+
+<div class="cal">
+  <div class="cal-tete">
+    <a class="retour" href="{{ url_for('citoyen.prendre_rdv', demande=demande.id, mois=prec.strftime('%Y-%m')) }}" aria-label="Mois précédent">{{ icon('retour') }}</a>
+    <b>{{ premier|mois_annee }}</b>
+    <a class="retour" href="{{ url_for('citoyen.prendre_rdv', demande=demande.id, mois=suiv.strftime('%Y-%m')) }}" aria-label="Mois suivant">{{ icon('chevron') }}</a>
+  </div>
+  <div class="cal-grille">
+    {% for j in ['L','M','M','J','V','S','D'] %}<div class="j">{{ j }}</div>{% endfor %}
+    {% for semaine in semaines %}{% for c in semaine %}
+      {% if not c.dans_mois %}<span class="vide"></span>
+      {% elif c.dispo %}<a class="{{ 'sel' if c.date == choisi }}" href="{{ url_for('citoyen.prendre_rdv', demande=demande.id, mois=premier.strftime('%Y-%m'), date=c.date.isoformat()) }}">{{ c.date.day }}</a>
+      {% else %}<span class="ferme">{{ c.date.day }}</span>{% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+</div>
+
+{% if choisi %}
+<form method="post">
+  {{ csrf() }}
+  <input type="hidden" name="demande_id" value="{{ demande.id }}">
+  <h2>Créneaux du {{ choisi|jour_court|lower }} {{ '%02d/%02d' % (choisi.day, choisi.month) }}</h2>
+  <div class="creneaux">
+    {% for c in creneaux %}
+    <div><input type="radio" id="c{{ c.id }}" name="creneau_id" value="{{ c.id }}" data-jour="{{ choisi|jour_court|lower }} {{ '%02d/%02d' % (choisi.day, choisi.month) }}" data-heure="{{ c.heure_debut|heure_fr }}" {{ 'disabled' if not c.est_disponible() }}>
+      <label for="c{{ c.id }}">{{ c.heure_debut|heure_fr }}</label></div>
+    {% endfor %}
+  </div>
+  <p class="aide">Les créneaux barrés sont complets ou fermés.</p>
+  <button class="btn btn-primary btn-block" id="btn-confirmer" type="submit" disabled><span id="libelle-confirmer">Choisissez un créneau</span></button>
+</form>
+{% else %}
+<div class="note warn">{{ icon('info') }}<span>Aucun créneau disponible ce mois-ci. Consultez le mois suivant.</span></div>
+{% endif %}
+{% endblock %}

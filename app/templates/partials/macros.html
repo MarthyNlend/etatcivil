@@ -1,0 +1,53 @@
+{% macro icon(nom, taille=20) -%}
+<svg class="ico" width="{{ taille }}" height="{{ taille }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if nom == 'home' %}<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>
+{%- elif nom == 'doc' %}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>
+{%- elif nom == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>
+{%- elif nom == 'acte' %}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14l2 2 4-4"/>
+{%- elif nom == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{%- elif nom == 'chevron' %}<path d="M9 6l6 6-6 6"/>
+{%- elif nom == 'retour' %}<path d="M15 6l-6 6 6 6"/>
+{%- elif nom == 'eye' %}<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+{%- elif nom == 'download' %}<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+{%- elif nom == 'copy' %}<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>
+{%- elif nom == 'lock' %}<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+{%- elif nom == 'info' %}<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>
+{%- elif nom == 'heart' %}<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.400-7 10-7 10z"/>
+{%- elif nom == 'baby' %}<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 15c1.500 1.500 4.500 1.500 6 0"/>
+{%- elif nom == 'user' %}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+{%- elif nom == 'users' %}<circle cx="9" cy="8" r="3.500"/><path d="M2 20a7 7 0 0 1 14 0M17 5a3.500 3.500 0 0 1 0 7M22 20a6 6 0 0 0-4-5.600"/>
+{%- elif nom == 'logout' %}<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9"/>
+{%- elif nom == 'search' %}<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>
+{%- elif nom == 'grid' %}<rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/>
+{%- elif nom == 'split' %}<path d="M12 3v7M12 10l-6 5M12 10l6 5M6 15v5M18 15v5"/>
+{%- elif nom == 'journal' %}<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 9h6M9 13h6"/>
+{%- elif nom == 'shield' %}<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>
+{%- elif nom == 'check' %}<path d="M5 12.500l4.500 4.500L19 7"/>
+{%- elif nom == 'x' %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif nom == 'mairie' %}<path d="M3 10l9-6 9 6M5 10v9M9 10v9M15 10v9M19 10v9M3 20h18"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{% macro flashs() -%}
+{%- with messages = get_flashed_messages(with_categories=true) -%}
+{%- if messages %}<div class="flashs" role="status">{% for categorie, message in messages %}<div class="flash {{ categorie }}">{{ message }}</div>{% endfor %}</div>{% endif -%}
+{%- endwith -%}
+{%- endmacro %}
+
+{% macro chip(libelle, classe) -%}<span class="chip {{ classe }}">{{ libelle }}</span>{%- endmacro %}
+
+{% macro champ(nom, libelle, form, type='text', requis=True, placeholder='', aide='', extra='') -%}
+<label class="lbl" for="{{ nom }}">{{ libelle }}</label>
+<input class="input" id="{{ nom }}" name="{{ nom }}" type="{{ type }}" value="{{ form.get(nom, '') }}"{% if requis %} required{% endif %} placeholder="{{ placeholder }}" data-label="{{ libelle }}" {{ extra|safe }}>
+{%- if aide %}<div class="aide">{{ aide }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro pagination(endpoint, page, total, pour_page) -%}
+{%- set pages = ((total + pour_page - 1) // pour_page) or 1 -%}
+<div class="pagination"><span>{{ total }} résultat(s) · page {{ page }} sur {{ pages }}</span>
+<span>{% if page > 1 %}<a class="btn btn-sm" href="{{ url_for(endpoint, page=page-1, **kwargs) }}">Précédent</a>{% endif %}
+{% if page < pages %}<a class="btn btn-sm" href="{{ url_for(endpoint, page=page+1, **kwargs) }}">Suivant</a>{% endif %}</span></div>
+{%- endmacro %}

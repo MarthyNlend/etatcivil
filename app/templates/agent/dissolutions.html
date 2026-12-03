@@ -1,0 +1,49 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip, csrf %}
+{% set section = 'dissolutions' %}
+{% block titre %}Dissolutions{% endblock %}
+{% block contenu %}
+<div class="contenu-tete">
+  <div><h1>Dissolution d'un mariage</h1>
+    {% if autorise %}<span class="chip chip-ok">Permission accordée par le super administrateur</span>
+    {% else %}<span class="chip chip-bad">Permission non accordée : consultation seule</span>{% endif %}</div>
+  <form class="recherche" method="get"><input class="input" name="q" value="{{ q }}" placeholder="N° de CNI, nom ou n° de mariage" size="32"><button class="btn btn-primary btn-sm" type="submit">{{ icon('search', 18) }} Trouver</button></form>
+</div>
+
+{% if not autorise %}<div class="note warn">{{ icon('lock') }}<span>Seuls les agents autorisés par le super administrateur peuvent valider ou rejeter un justificatif de décès ou de divorce (RG11).</span></div>{% endif %}
+
+<h2>Justificatifs à traiter ({{ en_attente|length }})</h2>
+{% for j in en_attente %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap">
+    <div>
+      <b>{{ j.type.value }}</b> · mariage n° {{ j.mariage.numero }} <span class="muted">({{ j.mariage.regime.value|lower }})</span><br>
+      <span>{{ j.mariage.epoux.nom_complet }} et {{ j.mariage.epouse.nom_complet }}</span><br>
+      <span class="muted small">CNI : {{ j.mariage.epoux.numero_cni or '—' }} / {{ j.mariage.epouse.numero_cni or '—' }}</span><br>
+      <span class="muted small">Déposé par {{ j.deposant.nom_complet }} le {{ j.date_depot|datetime_fr }} · date de l'événement : {{ j.date_evenement|date_fr }} · pièce n° {{ j.reference_piece or '—' }}</span>
+      {% if j.type.name == 'DECES' %}<br><span class="small"><b>Défunt(e) :</b> {{ j.defunt.nom_complet }}</span>{% endif %}
+      <br><a class="small" href="{{ url_for('agent.justificatif_fichier', justificatif_id=j.id) }}" target="_blank" rel="noopener">{{ icon('eye', 16) }} Ouvrir le document scanné ({{ j.nom_original }})</a>
+    </div>
+    <div style="min-width:280px;flex:1;max-width:380px">
+      <div class="note warn" style="margin-top:0"><span>{% if j.type.name == 'DECES' %}Effet : le compte du défunt devient inactif, le mariage est dissous par décès et le conjoint est libéré du blocage.{% else %}Effet : le mariage est dissous par divorce et les deux anciens conjoints sont libérés du blocage. Action définitive.{% endif %}</span></div>
+      <form method="post" action="{{ url_for('agent.justificatif_traiter', justificatif_id=j.id) }}">{{ csrf() }}<input type="hidden" name="decision" value="valider">
+        <label class="check" style="margin:8px 0"><input type="checkbox" name="original_verifie" {{ 'disabled' if not autorise }}> J'ai vérifié le document</label>
+        <button class="btn btn-primary btn-block" type="submit" {{ 'disabled' if not autorise }}>Valider la dissolution</button></form>
+      <details style="margin-top:10px"><summary class="btn btn-danger btn-block btn-sm" style="list-style:none">Rejeter avec un motif</summary>
+        <form method="post" action="{{ url_for('agent.justificatif_traiter', justificatif_id=j.id) }}">{{ csrf() }}<input type="hidden" name="decision" value="rejeter">
+          <textarea class="input" name="motif" required maxlength="400" placeholder="Motif du rejet" {{ 'disabled' if not autorise }}></textarea>
+          <button class="btn btn-danger btn-block btn-sm" style="margin-top:8px" type="submit" {{ 'disabled' if not autorise }}>Confirmer le rejet</button></form></details>
+    </div>
+  </div>
+</div>
+{% else %}<div class="card plat muted">Aucun justificatif en attente.</div>{% endfor %}
+
+<h2 style="margin-top:26px">Justificatifs traités</h2>
+<div class="card"><div class="table-wrap"><table class="tab">
+  <thead><tr><th>Type</th><th>Mariage</th><th>Conjoints</th><th>Traité le</th><th>Par</th><th>Résultat</th></tr></thead>
+  {% for j in traites %}
+  <tr><td>{{ j.type.value }}</td><td>{{ j.mariage.numero }}</td><td>{{ j.mariage.epoux.nom }} / {{ j.mariage.epouse.nom }}</td><td>{{ j.date_traitement|datetime_fr }}</td><td>{{ j.agent.nom_complet if j.agent else '—' }}</td>
+    <td>{{ chip(j.statut.value, j.classe_statut) }}{% if j.motif_rejet %}<br><span class="muted small">{{ j.motif_rejet }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Aucun justificatif traité.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

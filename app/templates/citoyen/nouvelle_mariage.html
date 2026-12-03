@@ -1,0 +1,57 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, csrf, champ %}
+{% set sans_nav = True %}
+{% block titre %}Acte de mariage{% endblock %}
+{% block contenu %}
+<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.accueil') }}" aria-label="Fermer">{{ icon('x') }}</a><b>Acte de mariage</b><span style="width:46px"></span></div>
+<form method="post" data-stepper data-start="{{ etape }}" novalidate>
+  {{ csrf() }}
+  <div class="progres"></div>
+  <div class="etape-info"></div>
+  {% if erreur %}<div class="note bad" role="alert" style="flex-direction:column;gap:6px"><b>{{ 'Demande refusée' if marche else 'Vérifiez la saisie' }}</b><span>{{ erreur }}</span>{% if marche %}<span><b>Marche à suivre :</b> {{ marche }}</span>{% endif %}</div>{% endif %}
+
+  <section class="step" data-titre="Le futur époux">
+    <h1>Le futur époux</h1>
+    <p class="muted">Son numéro de CNI sert à vérifier sa situation matrimoniale.</p>
+    {{ champ('epoux_cni', 'N° de CNI', form, extra='inputmode="numeric"') }}
+    {{ champ('epoux_nom', 'Nom', form) }}
+    {{ champ('epoux_prenoms', 'Prénoms', form) }}
+    {{ champ('epoux_date', 'Date de naissance', form, type='date', extra='max="' ~ today ~ '"') }}
+    {{ champ('epoux_lieu', 'Lieu de naissance', form) }}
+  </section>
+
+  <section class="step" data-titre="La future épouse">
+    <h1>La future épouse</h1>
+    {{ champ('epouse_cni', 'N° de CNI', form, extra='inputmode="numeric"') }}
+    {{ champ('epouse_nom', 'Nom', form) }}
+    {{ champ('epouse_prenoms', 'Prénoms', form) }}
+    {{ champ('epouse_date', 'Date de naissance', form, type='date', extra='max="' ~ today ~ '"') }}
+    {{ champ('epouse_lieu', 'Lieu de naissance', form) }}
+  </section>
+
+  <section class="step" data-titre="Régime et célébration">
+    <h1>Régime et célébration</h1>
+    <label class="lbl">Régime matrimonial</label>
+    <label class="choix"><input type="radio" name="regime" value="MONOGAMIE" data-label="Régime matrimonial" data-texte="Monogamie" required {{ 'checked' if form.get('regime', 'MONOGAMIE') == 'MONOGAMIE' }}><b style="display:inline">Monogamie</b><br><span class="muted">Un seul mariage en cours pour chacun des époux.</span></label>
+    <label class="choix"><input type="radio" name="regime" value="POLYGAMIE" data-label="Régime matrimonial" data-texte="Polygamie" {{ 'checked' if form.get('regime') == 'POLYGAMIE' }}><b style="display:inline">Polygamie</b><br><span class="muted">L'époux peut avoir jusqu'à 4 mariages en cours.</span></label>
+    {{ champ('date_celebration', 'Date de célébration prévue', form, type='date', extra='min="' ~ today ~ '"') }}
+    <label class="lbl" for="centre">Centre d'état civil</label>
+    <select class="input" id="centre" name="centre" required data-label="Centre">
+      {% for c in centres %}<option value="{{ c }}" {{ 'selected' if form.get('centre') == c }}>{{ c }}</option>{% endfor %}
+    </select>
+    <div class="note">{{ icon('info') }}<span>La situation matrimoniale des deux époux est vérifiée quand vous enregistrez la demande.</span></div>
+  </section>
+
+  <section class="step" data-titre="Récapitulatif">
+    <h1>Récapitulatif</h1>
+    <div class="recap" data-recap></div>
+    <div class="note violet">{{ icon('info') }}<span>Après l'enregistrement, prenez rendez-vous pour les formalités en présentiel. Aucun paiement n'est géré par l'application.</span></div>
+  </section>
+
+  <div class="actions-bas">
+    <button type="button" class="btn" data-precedent>Précédent</button>
+    <button type="button" class="btn btn-primary" data-suivant>Continuer</button>
+    <button type="submit" class="btn btn-primary" data-envoyer>Enregistrer la demande</button>
+  </div>
+</form>
+{% endblock %}

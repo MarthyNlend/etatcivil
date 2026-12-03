@@ -1,0 +1,66 @@
+{% extends "citoyen/layout.html" %}
+{% from "partials/macros.html" import icon, chip, csrf %}
+{% set onglet = 'demandes' %}
+{% block titre %}{{ d.reference }}{% endblock %}
+{% block contenu %}
+{% set st = d.statut.name %}
+<div class="barre-haut">
+  <a class="retour" href="{{ url_for('citoyen.demandes') }}" aria-label="Retour">{{ icon('retour') }}</a>
+  {{ chip(d.statut.value, d.classe_statut) }}
+</div>
+<div class="muted small" style="font-weight:700">Demande d'acte de {{ d.libelle_type|lower }}</div>
+<h1>{{ d.intitule }}</h1>
+<p>Réf. <b>{{ d.reference }}</b> <button class="btn btn-ghost btn-sm" type="button" data-copy="{{ d.reference }}" aria-label="Copier la référence">{{ icon('copy', 18) }}</button></p>
+
+<div class="note violet" style="align-items:flex-start">{{ icon('calendar') }}
+  <div><b>Prochaine étape</b><br>
+  {% if st == 'ENREGISTREE' %}Prenez rendez-vous au {{ d.centre }} pour effectuer les formalités administratives et financières.
+  {% elif st == 'RDV_PRIS' %}{% set r = d.rdv_actif %}Rendez-vous {{ r.creneau.date|jour_long|lower }} {{ '%02d/%02d' % (r.creneau.date.day, r.creneau.date.month) }} à {{ r.creneau.heure_debut|heure_fr }} au {{ d.centre }} pour les formalités administratives et financières.
+  {% elif st == 'EN_VERIFICATION' %}Vos formalités sont constatées. Un agent examine votre dossier.
+  {% elif st == 'VALIDEE' %}Votre dossier est validé. L'acte sera bientôt disponible dans « Actes ».
+  {% elif st == 'ACTE_DISPONIBLE' %}Votre acte est disponible : consultez-le et téléchargez-le dans « Actes ».
+  {% else %}Votre dossier a été rejeté. Motif : {{ d.motif_rejet }}{% endif %}
+  </div></div>
+
+<h2 style="margin-top:22px">Suivi</h2>
+<ol class="suivi">
+  {% for e in etapes %}
+  <li class="{{ e.etat }}"><span class="puce">{% if e.etat == 'fait' %}{{ icon('check', 15) }}{% elif e.etat == 'rejet' %}{{ icon('x', 15) }}{% endif %}</span>
+    <b>{{ e.titre }}</b>
+    {% if e.date %}<span class="muted small">{{ e.date|datetime_fr }}</span>{% elif e.aide %}<span class="muted small">{{ e.aide }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+
+<details class="carte"><summary>Informations saisies</summary><div class="corps">
+  {% if d.type == 'naissance' %}
+    <div class="kv"><span>Enfant</span><span>{{ d.enfant.nom_complet }}</span></div>
+    <div class="kv"><span>Sexe</span><span>{{ d.enfant.sexe.value }}</span></div>
+    <div class="kv"><span>Né(e) le</span><span>{{ d.date_naissance_enfant|date_fr }} à {{ d.heure_naissance|heure_fr }}</span></div>
+    <div class="kv"><span>Lieu</span><span>{{ d.lieu_naissance_enfant }}</span></div>
+    <div class="kv"><span>Père</span><span>{{ d.enfant.pere.nom_complet if d.enfant.pere else 'Non déclaré' }}</span></div>
+    <div class="kv"><span>Mère</span><span>{{ d.enfant.mere.nom_complet if d.enfant.mere else '—' }}</span></div>
+    <div class="kv"><span>Déclarant</span><span>{{ d.declarant_lien }}</span></div>
+    {% if d.observations %}<div class="kv"><span>Observations</span><span>{{ d.observations }}</span></div>{% endif %}
+  {% else %}
+    <div class="kv"><span>Futur époux</span><span>{{ d.epoux.nom_complet }}</span></div>
+    <div class="kv"><span>CNI de l'époux</span><span>{{ d.epoux.numero_cni }}</span></div>
+    <div class="kv"><span>Future épouse</span><span>{{ d.epouse.nom_complet }}</span></div>
+    <div class="kv"><span>CNI de l'épouse</span><span>{{ d.epouse.numero_cni }}</span></div>
+    <div class="kv"><span>Régime</span><span>{{ d.regime.value }}</span></div>
+    <div class="kv"><span>Célébration prévue</span><span>{{ d.date_celebration|date_fr }}</span></div>
+  {% endif %}
+  <div class="kv"><span>Centre</span><span>{{ d.centre }}</span></div>
+  <div class="kv"><span>Déposée le</span><span>{{ d.date_depot|datetime_fr }}</span></div>
+</div></details>
+
+{% if st in ('ENREGISTREE', 'RDV_PRIS') %}
+  <a class="btn btn-primary btn-block" href="{{ url_for('citoyen.prendre_rdv', demande=d.id) }}">{{ icon('calendar') }} {{ 'Modifier le rendez-vous' if st == 'RDV_PRIS' else 'Prendre rendez-vous' }}</a>
+  {% if st == 'RDV_PRIS' %}
+  <form method="post" action="{{ url_for('citoyen.annuler_rdv', rdv_id=d.rdv_actif.id) }}" data-confirmer="Annuler ce rendez-vous ?" style="margin-top:10px">{{ csrf() }}
+    <button class="btn btn-danger btn-block" type="submit">Annuler le rendez-vous</button></form>
+  {% endif %}
+{% elif st == 'ACTE_DISPONIBLE' %}
+  <a class="btn btn-primary btn-block" href="{{ url_for('citoyen.actes') }}">{{ icon('acte') }} Voir mes actes</a>
+{% endif %}
+{% endblock %}

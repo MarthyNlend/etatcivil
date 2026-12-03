@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icon, flashs, csrf %}
+{% block corps %}
+<div class="staff">
+  <aside class="lateral">
+    <div class="marque"><span class="carre">{{ icon('mairie', 22) }}</span><span>État civil<small>{{ 'Espace agent' if user.type == 'agent' else 'Super administrateur' }}</small></span></div>
+    <nav aria-label="Navigation">
+      {% if user.type == 'agent' %}
+        <a class="{{ 'actif' if section == 'tableau' }}" href="{{ url_for('agent.tableau') }}">{{ icon('grid') }} Tableau de bord</a>
+        <a class="{{ 'actif' if section == 'demandes' }}" href="{{ url_for('agent.demandes') }}">{{ icon('doc') }} Demandes</a>
+        <a class="{{ 'actif' if section == 'rdv' }}" href="{{ url_for('agent.rendez_vous') }}">{{ icon('calendar') }} Rendez-vous</a>
+        <a class="{{ 'actif' if section == 'dissolutions' }}" href="{{ url_for('agent.dissolutions') }}">{{ icon('split') }} Dissolutions</a>
+      {% else %}
+        <a class="{{ 'actif' if section == 'tableau' }}" href="{{ url_for('admin.tableau') }}">{{ icon('grid') }} Tableau de bord</a>
+        <a class="{{ 'actif' if section == 'agents' }}" href="{{ url_for('admin.agents') }}">{{ icon('users') }} Agents et permissions</a>
+        <a class="{{ 'actif' if section == 'journal-agents' }}" href="{{ url_for('admin.journal_agents') }}">{{ icon('journal') }} Journal des agents</a>
+        <a class="{{ 'actif' if section == 'journal-admin' }}" href="{{ url_for('admin.journal_admin') }}">{{ icon('shield') }} Mes actions</a>
+      {% endif %}
+    </nav>
+    <div class="utilisateur">
+      <span class="avatar">{{ user.initiales }}</span>
+      <div style="flex:1"><b>{{ user.nom_complet }}</b><small>{{ user.role_libelle }}</small></div>
+      <form method="post" action="{{ url_for('auth.deconnexion') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{{ icon('logout', 18) }}</button></form>
+    </div>
+  </aside>
+  <main class="contenu">
+    {{ flashs() }}
+    {% block contenu %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

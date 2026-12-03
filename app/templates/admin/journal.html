@@ -1,0 +1,23 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, pagination %}
+{% set section = 'journal-agents' if filtrable else 'journal-admin' %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block contenu %}
+<div class="contenu-tete"><div><h1>{{ titre }}</h1><span class="muted">Lecture seule : les entrées ne peuvent être ni modifiées ni supprimées (RG12).</span></div>
+  <span class="chip chip-neutral">{{ icon('lock', 14) }}&nbsp;Non modifiable</span></div>
+{% if filtrable %}
+<form class="recherche" method="get" style="margin-bottom:12px">
+  <select class="input" name="agent" aria-label="Agent"><option value="">Tous les agents</option>{% for a in agents %}<option value="{{ a.id }}" {{ 'selected' if agent_id == a.id }}>{{ a.nom_complet }}</option>{% endfor %}</select>
+  <select class="input" name="action" aria-label="Action"><option value="">Toutes les actions</option>{% for a in actions %}<option value="{{ a }}" {{ 'selected' if action == a }}>{{ a }}</option>{% endfor %}</select>
+  <button class="btn btn-primary btn-sm" type="submit">Filtrer</button>
+</form>
+{% endif %}
+<div class="card"><div class="table-wrap"><table class="tab">
+  <thead><tr><th>N°</th><th>Date et heure</th><th>Auteur</th><th>Action</th><th>Détails</th></tr></thead>
+  {% for e in entrees %}
+  <tr><td>{{ e.id }}</td><td>{{ e.horodatage|datetime_fr }}</td><td>{{ e.auteur.nom_complet }}<br><span class="muted small">{{ e.auteur.login }}</span></td><td><b>{{ e.action }}</b></td><td>{{ e.details }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Aucune entrée.</td></tr>{% endfor %}
+</table></div>
+{{ pagination(endpoint, page, total, pour_page, agent=agent_id, action=action) }}
+</div>
+{% endblock %}
