@@ -12,6 +12,19 @@ from .extensions import db
 from .security import csrf_token, utilisateur_courant, verifier_csrf
 
 
+NIVEAUX_FLASH = {"ok": "SUCCES", "info": "INFO", "erreur": "ERREUR", "alerte": "ALERTE"}
+
+
+def _messages_serveur(flashs):
+    """Messages flash répartis entre notifications flottantes (succès, information) et messages en page
+    (erreurs, qui doivent rester lisibles sans JavaScript et sans délai)."""
+    toasts, erreurs = [], []
+    for categorie, message in flashs:
+        niveau = NIVEAUX_FLASH.get(categorie, "INFO")
+        (erreurs if niveau in ("ERREUR", "ALERTE") else toasts).append({"titre": message, "niveau": niveau})
+    return {"toasts": toasts, "erreurs": erreurs}
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     instance = Path(app.instance_path)
@@ -48,10 +61,15 @@ def create_app(config=None):
 
     @app.context_processor
     def contexte():
-        return {"user": utilisateur_courant(), "demo_mode": app.config["DEMO_MODE"]}
+        from flask import get_flashed_messages
+        from .navigation import contexte_navigation
+        user = utilisateur_courant()
+        return {"user": user, "demo_mode": app.config["DEMO_MODE"], **contexte_navigation(user),
+                "messages_serveur": lambda: _messages_serveur(get_flashed_messages(with_categories=True))}
 
-    from .views import admin, agent, auth, citoyen
+    from .views import admin, agent, auth, citoyen, notifications
     app.register_blueprint(auth.bp)
+    app.register_blueprint(notifications.bp)
     app.register_blueprint(citoyen.bp)
     app.register_blueprint(agent.bp, url_prefix="/agent")
     app.register_blueprint(admin.bp, url_prefix="/admin")

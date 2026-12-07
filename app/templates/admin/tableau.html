@@ -1,21 +1,26 @@
-{% extends "staff_layout.html" %}
-{% from "partials/macros.html" import icon, chip %}
-{% set section = 'tableau' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, vide %}
 {% block titre %}Tableau de bord{% endblock %}
 {% block contenu %}
-<div class="contenu-tete"><h1>Tableau de bord</h1><a class="btn btn-primary" href="{{ url_for('admin.agents') }}">{{ icon('users') }} Gérer les agents</a></div>
-<div class="kpis">
-  <div class="kpi"><span class="chip chip-info eti">Agents</span><b>{{ stats.agents }}</b><span>{{ stats.agents_actifs }} actif(s)</span></div>
-  <div class="kpi"><span class="chip chip-neutral eti">Citoyens</span><b>{{ stats.citoyens }}</b><span>comptes</span></div>
-  <div class="kpi"><span class="chip chip-blue eti">Demandes</span><b>{{ stats.demandes }}</b><span>au total</span></div>
-  <div class="kpi"><span class="chip chip-warn eti">Justificatifs</span><b>{{ stats.justificatifs }}</b><span>en attente</span></div>
+<div class="entete-page"><h1>Tableau de bord</h1><a class="btn" href="{{ url_for('admin.agents') }}">{{ i('agents') }}Gérer les agents</a></div>
+<div class="compteurs bloc-espace">
+  <a class="compteur" href="{{ url_for('admin.agents') }}">{{ badge('ENREGISTREE', 'Agents') }}<span class="n">{{ stats.agents }}</span><span class="l">{{ stats.agents_actifs }} actif(s)</span></a>
+  <div class="compteur">{{ badge('INFO', 'Citoyens') }}<span class="n">{{ stats.citoyens }}</span><span class="l">comptes</span></div>
+  <div class="compteur">{{ badge('EN_VERIFICATION', 'Demandes') }}<span class="n">{{ stats.demandes }}</span><span class="l">au total</span></div>
+  <div class="compteur">{{ badge('ALERTE', 'Justificatifs') }}<span class="n">{{ stats.justificatifs }}</span><span class="l">en attente</span></div>
 </div>
-<div class="deux" style="grid-template-columns:1fr 1fr">
-  <div class="card"><div class="titre-section" style="margin-top:0"><h2>Dernières actions des agents</h2><a href="{{ url_for('admin.journal_agents') }}">Journal</a></div>
-    {% for e in recentes %}<div class="kv"><span><b>{{ e.action }}</b><br><span class="small">{{ e.auteur.nom_complet }}</span></span><span class="muted small">{{ e.horodatage|datetime_fr }}</span></div>
-    {% else %}<p class="muted">Aucune action enregistrée.</p>{% endfor %}</div>
-  <div class="card"><div class="titre-section" style="margin-top:0"><h2>Mes dernières actions</h2><a href="{{ url_for('admin.journal_admin') }}">Journal</a></div>
-    {% for e in mes_actions %}<div class="kv"><span><b>{{ e.action }}</b><br><span class="small">{{ e.details }}</span></span><span class="muted small">{{ e.horodatage|datetime_fr }}</span></div>
-    {% else %}<p class="muted">Aucune action enregistrée.</p>{% endfor %}</div>
+<div class="deux-col">
+  <section class="carte" aria-labelledby="t-agents">
+    <div class="entete-page sans-marge"><h2 id="t-agents">Dernières actions des agents</h2><a class="petit" href="{{ url_for('admin.journal_agents') }}">Journal</a></div>
+    {% if recentes %}<ul class="liste">{% for e in recentes %}
+      <li class="ligne"><span class="corps"><span class="titre">{{ e.action }}</span><span class="sous bloc-texte">{{ e.auteur.nom_complet }} · {{ e.details }}</span></span><span class="petit muted">{{ e.horodatage|datetime_fr }}</span></li>
+    {% endfor %}</ul>{% else %}{{ vide('journal', 'Aucune action enregistrée') }}{% endif %}
+  </section>
+  <section class="carte" aria-labelledby="t-moi">
+    <div class="entete-page sans-marge"><h2 id="t-moi">Mes dernières actions</h2><a class="petit" href="{{ url_for('admin.journal_admin') }}">Journal</a></div>
+    {% if mes_actions %}<ul class="liste">{% for e in mes_actions %}
+      <li class="ligne"><span class="corps"><span class="titre">{{ e.action }}</span><span class="sous bloc-texte">{{ e.details }}</span></span><span class="petit muted">{{ e.horodatage|datetime_fr }}</span></li>
+    {% endfor %}</ul>{% else %}{{ vide('bouclier', 'Aucune action enregistrée') }}{% endif %}
+  </section>
 </div>
 {% endblock %}

@@ -9,8 +9,8 @@ from sqlalchemy import func
 from .extensions import db
 from .models import (
     ActeMariage, ActeNaissance, AgentEtatCivil, Compteur, Creneau, Demande, DemandeMariage,
-    DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent, EtatMariage, Mariage,
-    Personne, RendezVous, Sexe, StatutDemande, StatutRdv,
+    DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent, EtatMariage, Mariage, Notification,
+    PERMISSION_VALIDER_JUSTIFICATIF, Personne, RendezVous, Sexe, StatutDemande, StatutRdv,
 )
 from .utils import ErreurMetier, meme_nom
 
@@ -53,6 +53,29 @@ def generer_numero_acte(type_acte, annee=None):
 def journaliser(utilisateur, action, details=""):
     classe = EntreeJournalAgent if isinstance(utilisateur, AgentEtatCivil) else EntreeJournalAdmin
     db.session.add(classe(auteur=utilisateur, action=action, details=details))
+
+
+# ----------------------------------------------------------------------------
+# Centre de notifications
+# ----------------------------------------------------------------------------
+def notifier(utilisateur, titre, message, niveau="INFO", lien=None):
+    """Ajoute une notification au centre de notifications du destinataire (compte actif seulement)."""
+    if utilisateur is None or not utilisateur.est_actif:
+        return None
+    n = Notification(destinataire=utilisateur, titre=titre, message=message, niveau=niveau, lien=lien)
+    db.session.add(n)
+    return n
+
+
+def notifier_agents_autorises(titre, message, lien=None):
+    """RG11 : seuls les agents autorisés à valider les justificatifs sont prévenus d'un dépôt."""
+    for agent in AgentEtatCivil.query.all():
+        if agent.est_actif and agent.a_permission(PERMISSION_VALIDER_JUSTIFICATIF):
+            notifier(agent, titre, message, "ALERTE", lien)
+
+
+def _lien_demande(demande):
+    return f"/demandes/{demande.id}"
 
 
 # ----------------------------------------------------------------------------
@@ -104,6 +127,9 @@ def verifier_formalites(demande, agent):
     if rdv:
         rdv.statut = StatutRdv.HONORE
     journaliser(agent, "FORMALITES_VERIFIEES", f"Demande {demande.reference}")
+    notifier(demande.citoyen, "Formalités vérifiées",
+             f"Les formalités de la demande {demande.reference} ont été constatées au guichet. "
+             "Votre dossier est en vérification.", "INFO", _lien_demande(demande))
 
 
 def valider_dossier(demande, agent):
@@ -138,6 +164,9 @@ def valider_dossier(demande, agent):
     db.session.flush()
     ecrire_pdf(acte)
     journaliser(agent, "DOSSIER_VALIDE", f"Demande {demande.reference} · acte {acte.numero_acte}")
+    notifier(demande.citoyen, "Dossier validé",
+             f"Votre demande {demande.reference} est validée. L'acte sera bientôt disponible.", "SUCCES",
+             _lien_demande(demande))
     return acte
 
 
@@ -149,6 +178,9 @@ def rendre_disponible(demande, agent):
     demande.date_disponibilite = datetime.now()
     ecrire_pdf(demande.acte)
     journaliser(agent, "ACTE_DISPONIBLE", f"Demande {demande.reference} · acte {demande.acte.numero_acte}")
+    notifier(demande.citoyen, "Acte disponible",
+             f"L'acte {demande.acte.numero_acte} est disponible : vous pouvez le consulter et le télécharger.",
+             "SUCCES", f"/actes/{demande.acte.id}")
 
 
 def rejeter_demande(demande, agent, motif):
@@ -163,6 +195,8 @@ def rejeter_demande(demande, agent, motif):
         if r.est_actif:
             r.annuler()
     journaliser(agent, "DOSSIER_REJETE", f"Demande {demande.reference} · {motif.strip()[:120]}")
+    notifier(demande.citoyen, "Demande rejetée", f"Votre demande {demande.reference} est rejetée : {motif.strip()}",
+             "ERREUR", _lien_demande(demande))
 
 
 # ----------------------------------------------------------------------------
@@ -195,12 +229,18 @@ def prendre_rendez_vous(demande, creneau):
     rdv.confirmer()
     db.session.add(rdv)
     demande.changer_statut(StatutDemande.RDV_PRIS)
+    notifier(demande.citoyen, "Rendez-vous confirmé",
+             f"Rendez-vous le {creneau.date:%d/%m/%Y} à {creneau.heure_debut:%H:%M} pour la demande "
+             f"{demande.reference}.", "SUCCES", "/rendez-vous")
     return rdv
 
 
 def annuler_rendez_vous(rdv):
     rdv.annuler()
     demande = rdv.demande
+    notifier(demande.citoyen, "Rendez-vous annulé",
+             f"Le rendez-vous du {rdv.creneau.date:%d/%m/%Y} à {rdv.creneau.heure_debut:%H:%M} "
+             f"(demande {demande.reference}) est annulé.", "INFO", "/rendez-vous")
     if demande.statut == StatutDemande.RDV_PRIS and demande.rdv_actif is None:
         demande.changer_statut(StatutDemande.ENREGISTREE)
 

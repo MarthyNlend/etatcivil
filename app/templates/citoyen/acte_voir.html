@@ -1,27 +1,24 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip %}
-{% set onglet = 'actes' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge %}
 {% block titre %}{{ acte.numero_acte }}{% endblock %}
 {% block contenu %}
 {% set demande = acte.demande %}
 {% set centre = demande.centre if demande and demande.centre else "Centre d'état civil de Douala 1er" %}
 {% set annee = acte.numero_acte.split('-')[1] %}
-<div class="page-feuille">
-<div class="barre-haut">
-  <a class="retour" href="{{ url_for('citoyen.actes') }}" aria-label="Retour">{{ icon('retour') }}</a>
-  <div class="barre-actions">
-    <button class="btn btn-sm" type="button" onclick="window.print()">Imprimer</button>
-    <a class="btn btn-primary btn-sm" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ icon('download', 18) }} Télécharger le PDF</a>
+<div class="entete-page">
+  <a class="btn discret compact retour-lien" href="{{ url_for('citoyen.actes') }}">{{ i('retour') }}Mes actes</a>
+  <div class="actions sans-marge">
+    <button class="btn secondaire compact" type="button" data-imprimer>{{ i('imprimer') }}Imprimer</button>
+    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ i('telecharger') }}Télécharger le PDF</a>
   </div>
 </div>
-
 <article class="feuille">
   <div class="feuille-tete">
     <div><b>RÉPUBLIQUE DU CAMEROUN</b><i>Paix – Travail – Patrie</i></div>
     <div><span class="sceau">EC<small>ÉTAT CIVIL</small></span></div>
     <div><b>REPUBLIC OF CAMEROON</b><i>Peace – Work – Fatherland</i></div>
   </div>
-  <div class="muted small" style="text-align:center;margin:-8px 0 14px">{{ centre }}</div>
+  <p class="feuille-centre">{{ centre }}</p>
 
   <div class="feuille-titre">
     <b>{{ "EXTRAIT D'ACTE DE NAISSANCE" if acte.type == 'naissance' else "EXTRAIT D'ACTE DE MARIAGE" }}</b>
@@ -62,7 +59,7 @@
       <tr><th>Date de célébration</th><td>{{ m.date_celebration|date_fr }}</td></tr>
       {% if demande and demande.lieu_celebration %}<tr><th>Lieu de célébration</th><td>{{ demande.lieu_celebration }}</td></tr>{% endif %}
       <tr><th>Régime matrimonial</th><td>{{ m.regime.value }}</td></tr>
-      <tr><th>État du mariage</th><td>{{ chip(m.etat.value, m.classe_etat) }}</td></tr>
+      <tr><th>État du mariage</th><td>{{ badge(m.etat) }}</td></tr>
     </table>
     {% set mentions = [] if m.en_cours else [m.etat.value ~ ' le ' ~ (m.date_dissolution|date_fr) ~ '.'] %}
   {% endif %}
@@ -71,14 +68,13 @@
   <div class="mentions {{ 'actives' if mentions }}">{% if mentions %}{% for t in mentions %}• {{ t }}<br>{% endfor %}{% else %}Aucune mention marginale.{% endif %}</div>
 
   <div class="feuille-pied">
-    <div class="small muted"><b>Vérifier l'authenticité</b><br>Adresse : <a href="{{ url_for('auth.verification', numero=acte.numero_acte, jeton=acte.jeton_verification) }}">/verification/{{ acte.numero_acte }}/{{ acte.jeton_verification }}</a></div>
+    <div class="petit muted verif"><strong>Vérifier l'authenticité</strong><br>Adresse : <a href="{{ url_for('auth.verification', numero=acte.numero_acte, jeton=acte.jeton_verification) }}">/verification/{{ acte.numero_acte }}/{{ acte.jeton_verification }}</a></div>
     <div class="signature">
       <div>Fait à {{ centre.replace("Centre d'état civil de ", '') }}, le {{ acte.date_etablissement|date_fr }}</div>
-      <div style="font-weight:800;margin-top:8px">L'Officier d'état civil</div>
+      <div class="officier">L'Officier d'état civil</div>
       <div class="trait"></div>
-      <div class="muted small">{{ demande.agent.nom_complet if demande and demande.agent else "Agent d'état civil" }}</div>
+      <div class="muted petit">{{ demande.agent.nom_complet if demande and demande.agent else "Agent d'état civil" }}</div>
     </div>
   </div>
 </article>
-</div>
 {% endblock %}

@@ -1,28 +1,28 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip %}
-{% set onglet = 'demandes' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, vide %}
 {% block titre %}Mes demandes{% endblock %}
 {% block contenu %}
-<h1>Mes demandes</h1>
-<div class="filtres">
-  <a class="{{ 'actif' if filtre == 'toutes' }}" href="{{ url_for('citoyen.demandes') }}">Toutes</a>
-  <a class="{{ 'actif' if filtre == 'cours' }}" href="{{ url_for('citoyen.demandes', filtre='cours') }}">En cours</a>
-  <a class="{{ 'actif' if filtre == 'terminees' }}" href="{{ url_for('citoyen.demandes', filtre='terminees') }}">Terminées</a>
+<div class="entete-page">
+  <h1>Mes demandes</h1>
+  {% if not user.rattachement_en_attente %}<a class="btn" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('plus') }}Nouvelle demande</a>{% endif %}
 </div>
+<nav class="filtres" aria-label="Filtrer les demandes">
+  <a href="{{ url_for('citoyen.demandes') }}"{% if filtre == 'toutes' %} aria-current="true"{% endif %}>Toutes</a>
+  <a href="{{ url_for('citoyen.demandes', filtre='cours') }}"{% if filtre == 'cours' %} aria-current="true"{% endif %}>En cours</a>
+  <a href="{{ url_for('citoyen.demandes', filtre='terminees') }}"{% if filtre == 'terminees' %} aria-current="true"{% endif %}>Terminées</a>
+</nav>
+<section class="carte">
 {% if demandes %}
-<div class="liste-demandes">
-  {% for d in demandes %}
-  <a class="item" href="{{ url_for('citoyen.demande_detail', demande_id=d.id) }}">
-    <span><span style="font-weight:600">{{ d.libelle_type }} · {{ d.intitule }}</span><br><span class="muted small">{{ d.reference }} · {{ d.date_depot|date_fr }}</span></span>
-    {{ chip(d.statut.value, d.classe_statut) }}
-  </a>
-  {% endfor %}
-</div>
+  <ul class="liste">
+    {% for d in demandes %}
+    <li><a class="ligne" href="{{ url_for('citoyen.demande_detail', demande_id=d.id) }}">
+      {{ i('anneaux' if d.type == 'mariage' else 'bebe') }}
+      <span class="corps"><span class="titre">{{ d.libelle_type }} · {{ d.intitule }}</span><span class="sous bloc-texte">{{ d.reference }} · déposée le {{ d.date_depot|date_fr }}</span></span>
+      {{ badge(d.statut) }}</a></li>
+    {% endfor %}
+  </ul>
 {% else %}
-<div class="card plat muted">Aucune demande dans cette liste.</div>
+  {{ vide('demandes', 'Aucune demande dans cette liste', '', 'Nouvelle demande' if not user.rattachement_en_attente else '', url_for('citoyen.nouvelle_demande')) }}
 {% endif %}
-<div class="row2" style="margin-top:18px">
-  <a class="btn btn-primary" href="{{ url_for('citoyen.nouvelle_naissance') }}">{{ icon('baby') }} Naissance</a>
-  <a class="btn btn-primary" href="{{ url_for('citoyen.nouvelle_mariage') }}">{{ icon('heart') }} Mariage</a>
-</div>
+</section>
 {% endblock %}

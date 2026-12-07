@@ -73,7 +73,7 @@ class TestActes(unittest.TestCase):
         c = self.app.test_client()
         connecter(c, "CIT-48213", "Citoyen@2026")
         html = c.get("/accueil").get_data(as_text=True)
-        self.assertIn("lateral-citoyen", html)          # barre latérale (affichée à partir de 960 px)
+        self.assertIn("nav-laterale", html)             # barre latérale (affichée à partir de 840 px)
         self.assertIn("nav-bas", html)                  # barre du bas (affichée sur mobile)
         self.assertIn('name="viewport"', html)
 

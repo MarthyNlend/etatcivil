@@ -76,17 +76,25 @@ def agent_creer():
                            email=None, titre=f"Compte créé pour {agent.nom_complet}", citoyen=False)
 
 
-@bp.route("/agents/<int:agent_id>/permissions", methods=["POST"])
+@bp.route("/agents/<int:agent_id>/permissions", methods=["GET", "POST"])
 @role_requis(SuperAdministrateur)
 def agent_permissions(agent_id):
+    """Fiche d'un agent et de ses permissions (maquette 19)."""
     agent = db.session.get(AgentEtatCivil, agent_id) or abort(404)
+    if request.method == "GET":
+        historique = (EntreeJournalAdmin.query.filter(EntreeJournal.details.like(f"{agent.login}%"))
+                      .order_by(EntreeJournal.id.desc()).limit(8).all())
+        actions = (EntreeJournalAgent.query.filter_by(auteur_id=agent.id)
+                   .order_by(EntreeJournal.id.desc()).limit(5).all())
+        return render_template("admin/permissions.html", agent=agent, historique=historique, actions=actions,
+                               permissions=Permission.query.order_by(Permission.code).all())
     codes = set(request.form.getlist("permissions"))
     agent.permissions = Permission.query.filter(Permission.code.in_(codes)).all() if codes else []
     journaliser(_admin(), "PERMISSIONS_MODIFIEES",
                 f"{agent.login} : {', '.join(sorted(codes)) or 'aucune permission'}")
     db.session.commit()
     flash(f"Permissions de {agent.nom_complet} mises à jour.", "ok")
-    return redirect(url_for("admin.agents"))
+    return redirect(url_for("admin.agent_permissions", agent_id=agent.id))
 
 
 @bp.route("/agents/<int:agent_id>/statut", methods=["POST"])

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import i, messages_en_page %}
+{% block corps %}
+<div class="app{% if bureau %} bureau{% endif %}">
+  <nav class="nav-laterale" aria-label="Navigation principale" id="nav-principale">
+    <a class="marque marque-nav" href="{{ url_for('auth.index') }}">
+      <span class="logo">{{ i('logo') }}</span><span>État civil<small>{{ nom_espace }}</small></span>
+    </a>
+    {% for lien in nav_laterale %}
+      <a href="{{ lien.url }}"{% if lien.actif %} aria-current="page"{% endif %}>
+        {{ i(lien.icone) }}<span class="lib">{{ lien.libelle }}</span>
+        {% if lien.icone == 'cloche' and non_lues %}<span class="pastille-nav" aria-label="{{ non_lues }} non lue(s)">{{ non_lues }}</span>{% endif %}
+      </a>
+    {% endfor %}
+    <div class="profil">
+      <strong>{{ user.nom_complet }}</strong><br><span class="muted">{{ user.login }} · {{ user.role_libelle }}</span>
+      <form method="post" action="{{ url_for('auth.deconnexion') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button type="submit" class="btn discret compact bloc">{{ i('sortie') }}Se déconnecter</button>
+      </form>
+    </div>
+  </nav>
+  <div class="voile" hidden></div>
+  <div class="colonne">
+    <header class="entete">
+      <button type="button" class="btn-icone btn-menu" aria-label="Ouvrir le menu" aria-controls="nav-principale" aria-expanded="false">{{ i('menu') }}</button>
+      <a class="marque" href="{{ url_for('auth.index') }}"><span class="logo">{{ i('logo') }}</span>
+        <span>État civil<small>{{ nom_espace }}</small></span></a>
+      <a class="btn-icone lien-notifs" href="{{ url_for('notifications.centre') }}" aria-label="Notifications{% if non_lues %} ({{ non_lues }} non lue(s)){% endif %}">
+        {{ i('cloche') }}{% if non_lues %}<span class="pastille"></span>{% endif %}</a>
+      {% if not bureau %}
+      <a class="btn-icone avatar" href="{{ url_for('citoyen.profil') }}" aria-label="Mon profil">{{ user.initiales }}</a>
+      {% endif %}
+    </header>
+    <main class="contenu" id="contenu" tabindex="-1">
+      {{ messages_en_page(messages.erreurs) }}
+      {% block contenu %}{% endblock %}
+    </main>
+  </div>
+  {% if nav_bas %}
+  <nav class="nav-bas" aria-label="Navigation rapide">
+    {% for lien in nav_bas %}
+      <a href="{{ lien.url }}"{% if lien.actif %} aria-current="page"{% endif %}>{{ i(lien.icone) }}{{ lien.libelle }}
+        {% if lien.icone == 'cloche' and non_lues %}<span class="pastille pastille-bas"></span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

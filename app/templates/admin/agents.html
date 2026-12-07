@@ -1,37 +1,37 @@
-{% extends "staff_layout.html" %}
-{% from "partials/macros.html" import icon, chip, csrf %}
-{% set section = 'agents' %}
-{% block titre %}Agents et permissions{% endblock %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, champ, vide %}
+{% block titre %}Comptes agents{% endblock %}
 {% block contenu %}
-<div class="contenu-tete"><h1>Agents et permissions</h1></div>
-<div class="deux" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
-  <div class="card"><h2>Créer un compte agent</h2>
-    <p class="muted small">Le mot de passe est généré par le système et affiché une seule fois.</p>
-    <form method="post" action="{{ url_for('admin.agent_creer') }}">{{ csrf() }}
-      <label class="lbl" for="nom" style="margin-top:0">Nom</label><input class="input" id="nom" name="nom" required maxlength="80">
-      <label class="lbl" for="prenoms">Prénoms</label><input class="input" id="prenoms" name="prenoms" required maxlength="120">
-      <button class="btn btn-primary btn-block" style="margin-top:16px" type="submit">{{ icon('plus', 18) }} Créer le compte</button>
+<div class="entete-page"><div><h1>Comptes agents</h1><p class="muted sans-marge">{{ agents|length }} agent(s) · choisissez un agent pour gérer ses permissions.</p></div></div>
+<div class="deux-col large-droite">
+  <section class="carte" aria-labelledby="t-creer">
+    <h2 id="t-creer">Créer un compte agent</h2>
+    <p class="petit muted">Le mot de passe est généré par le système et affiché une seule fois.</p>
+    <form method="post" action="{{ url_for('admin.agent_creer') }}" data-valider>{{ csrf() }}
+      {{ champ('nom', 'Nom', {}, attrs='maxlength="80" autocomplete="off"') }}
+      {{ champ('prenoms', 'Prénoms', {}, attrs='maxlength="120" autocomplete="off"') }}
+      <button class="btn bloc" type="submit">{{ i('plus') }}Créer le compte</button>
     </form>
-  </div>
-  <div>
-    {% for a in agents %}
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
-        <div><b>{{ a.nom_complet }}</b> {{ chip(a.statut.value, a.classe_statut) }}<br><span class="muted small">{{ a.login }} · {{ a.matricule }}</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <form method="post" action="{{ url_for('admin.agent_mot_de_passe', agent_id=a.id) }}" data-confirmer="Générer un nouveau mot de passe pour {{ a.nom_complet }} ?">{{ csrf() }}<button class="btn btn-sm" type="submit">Nouveau mot de passe</button></form>
-          <form method="post" action="{{ url_for('admin.agent_statut', agent_id=a.id) }}" data-confirmer="{{ 'Désactiver' if a.est_actif else 'Réactiver' }} le compte de {{ a.nom_complet }} ?">{{ csrf() }}<button class="btn btn-sm {{ 'btn-danger' if a.est_actif else 'btn-primary' }}" type="submit">{{ 'Désactiver' if a.est_actif else 'Réactiver' }}</button></form>
-        </div>
-      </div>
-      <form method="post" action="{{ url_for('admin.agent_permissions', agent_id=a.id) }}" style="margin-top:10px;border-top:1px solid var(--bordure);padding-top:8px">{{ csrf() }}
-        <b class="small">Permissions</b>
-        {% for p in permissions %}
-        <label class="perm-ligne"><input type="checkbox" name="permissions" value="{{ p.code }}" {{ 'checked' if a.a_permission(p.code) }}><span><b class="small">{{ p.code }}</b><br><span class="muted small">{{ p.libelle }}</span></span></label>
-        {% endfor %}
-        <button class="btn btn-sm btn-primary" type="submit">Enregistrer les permissions</button>
-      </form>
+  </section>
+  <section aria-labelledby="t-liste">
+    <h2 id="t-liste" class="lien-evitement">Liste des agents</h2>
+    {% if agents %}
+    <div class="cadre-tableau">
+    <table class="tableau">
+      <thead><tr><th scope="col">Agent</th><th scope="col">Identifiant</th><th scope="col">Permissions</th><th scope="col">Statut</th></tr></thead>
+      <tbody>
+      {% for a in agents %}
+      <tr>
+        <td data-label="Agent"><a class="lien-ligne" href="{{ url_for('admin.agent_permissions', agent_id=a.id) }}">{{ a.nom_complet }}</a></td>
+        <td data-label="Identifiant">{{ a.login }} · {{ a.matricule }}</td>
+        <td data-label="Permissions">{% for p in a.permissions %}<code class="petit">{{ p.code }}</code>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">Aucune</span>{% endfor %}</td>
+        <td data-label="Statut">{{ badge(a.statut) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
     </div>
-    {% else %}<div class="card plat muted">Aucun agent.</div>{% endfor %}
-  </div>
+    {% else %}<div class="carte">{{ vide('agents', 'Aucun agent') }}</div>{% endif %}
+  </section>
 </div>
 {% endblock %}

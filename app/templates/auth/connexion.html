@@ -1,38 +1,40 @@
-{% extends "base.html" %}
-{% from "partials/macros.html" import icon, flashs, csrf %}
+{% extends "public.html" %}
+{% from "partials/macros.html" import i, csrf %}
 {% block titre %}Connexion{% endblock %}
-{% block corps %}
-<main class="page-auth">
-  <div class="logo"><span class="carre">{{ icon('mairie', 24) }}</span><span>État civil<br><small class="muted">Actes de naissance et de mariage</small></span></div>
-  {{ flashs() }}
+{% block contenu %}
+<div>
   <h1>Connexion</h1>
-  <p class="muted">Accédez à votre espace personnel pour suivre vos demandes et télécharger vos actes.</p>
-  <form method="post" autocomplete="off">
-    {{ csrf() }}
-    <label class="lbl" for="login">Identifiant</label>
-    <input class="input" id="login" name="login" value="{{ identifiant }}" required autocapitalize="characters" placeholder="Ex. CIT-48213">
-    <label class="lbl" for="mot_de_passe">Mot de passe</label>
-    <div style="position:relative">
-      <input class="input" id="mot_de_passe" name="mot_de_passe" type="password" required autocomplete="current-password">
-      <button class="btn btn-ghost btn-sm" type="button" data-oeil="#mot_de_passe" style="position:absolute;right:6px;top:7px" aria-label="Afficher le mot de passe">{{ icon('eye') }}</button>
-    </div>
-    <div class="aide">Le mot de passe vous a été remis à l'inscription. Vous pouvez le coller.</div>
-    <button class="btn btn-primary btn-block" style="margin-top:20px" type="submit">Se connecter</button>
-  </form>
-  <div class="note">{{ icon('info') }}<span>L'application ne gère aucun paiement. Les formalités financières se font au service d'état civil.</span></div>
-  <p class="muted" style="text-align:center;margin:26px 0 10px">Pas encore de compte ?</p>
-  <a class="btn btn-block" href="{{ url_for('auth.inscription') }}">Créer mon compte</a>
-
-  {% if demo_mode and comptes_demo %}
-  <div class="demo">
-    <b>Comptes de démonstration</b>
-    <table>
-      {% for role, login, mdp, nom in comptes_demo %}
-      <tr><td>{{ role }}<br><span class="muted small">{{ nom }}</span></td><td><code>{{ login }}</code></td>
-          <td style="text-align:right"><button type="button" class="btn btn-sm" data-remplir="{{ login }}|{{ mdp }}">Utiliser</button></td></tr>
-      {% endfor %}
-    </table>
+  <p class="muted">Saisissez l'identifiant et le mot de passe qui vous ont été attribués.</p>
+</div>
+<form method="post" data-valider autocomplete="off">
+  {{ csrf() }}
+  <div class="champ">
+    <label for="login">Identifiant</label>
+    <span class="aide" id="aide-login">Par exemple CIT-48213 ou AGT-2041</span>
+    <input id="login" name="login" value="{{ identifiant }}" autocomplete="username" autocapitalize="characters" required
+           aria-describedby="aide-login" data-msg-requis="Saisissez votre identifiant.">
   </div>
-  {% endif %}
-</main>
+  <div class="champ">
+    <label for="mot_de_passe">Mot de passe</label>
+    <div class="mdp">
+      <input id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required data-msg-requis="Saisissez votre mot de passe.">
+      <button type="button" class="btn-icone" data-afficher-mdp aria-label="Afficher le mot de passe">{{ i('oeil') }}</button>
+    </div>
+  </div>
+  <button class="btn bloc" type="submit">Se connecter</button>
+</form>
+<div class="encadre petit">L'application ne gère aucun paiement : les formalités financières se font au service d'état civil.</div>
+<p class="muted centre">Pas encore de compte ? <a href="{{ url_for('auth.inscription') }}">Créer mon compte citoyen</a></p>
+
+{% if demo_mode and comptes_demo %}
+<section class="alerte-demo" aria-labelledby="titre-demo">
+  <strong id="titre-demo">Comptes de démonstration</strong>
+  <ul class="liste">
+    {% for role, login, mdp, nom in comptes_demo %}
+    <li class="ligne"><div class="corps"><div class="titre">{{ role }}</div><div class="sous">{{ nom }} · <code>{{ login }}</code></div></div>
+      <button type="button" class="btn secondaire compact" data-remplir="{{ login }}|{{ mdp }}">Utiliser</button></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

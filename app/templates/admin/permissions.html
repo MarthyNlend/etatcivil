@@ -1,0 +1,56 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, vide %}
+{% block titre %}Permissions de {{ agent.nom_complet }}{% endblock %}
+{% block contenu %}
+<a class="btn discret compact retour-lien" href="{{ url_for('admin.agents') }}">{{ i('retour') }}Comptes agents</a>
+<div class="entete-page">
+  <div class="identite">
+    <span class="avatar-grand" aria-hidden="true">{{ agent.initiales }}</span>
+    <div><h1>{{ agent.nom_complet }}</h1><span class="muted">{{ agent.login }} · {{ agent.matricule }}</span> {{ badge(agent.statut) }}</div>
+  </div>
+</div>
+<div class="deux-col large-gauche">
+  <div class="pile">
+    <section class="carte" aria-labelledby="t-perm">
+      <h2 id="t-perm">Permissions</h2>
+      <p class="petit muted">Une permission ouvre une action sensible à cet agent. Chaque modification est inscrite au journal du super administrateur.</p>
+      <form method="post" action="{{ url_for('admin.agent_permissions', agent_id=agent.id) }}">{{ csrf() }}
+        <ul class="liste">
+        {% for p in permissions %}
+          <li><label class="ligne interrupteur">
+            <span class="corps"><span class="titre"><code>{{ p.code }}</code></span><span class="sous bloc-texte">{{ p.libelle }}</span></span>
+            <input type="checkbox" role="switch" name="permissions" value="{{ p.code }}" {{ 'checked' if agent.a_permission(p.code) }}>
+          </label></li>
+        {% endfor %}
+        </ul>
+        <button class="btn bloc-espace-haut" type="submit">Enregistrer les permissions</button>
+      </form>
+    </section>
+    <section class="carte" aria-labelledby="t-compte">
+      <h2 id="t-compte">Compte</h2>
+      <div class="actions sans-marge">
+        <form method="post" action="{{ url_for('admin.agent_mot_de_passe', agent_id=agent.id) }}" data-confirmer="Générer un nouveau mot de passe pour {{ agent.nom_complet }} ?"
+              data-confirmer-detail="L'ancien mot de passe ne fonctionnera plus. Le nouveau sera affiché une seule fois." data-confirmer-ok="Générer">{{ csrf() }}
+          <button class="btn secondaire" type="submit">{{ i('cle') }}Nouveau mot de passe</button></form>
+        <form method="post" action="{{ url_for('admin.agent_statut', agent_id=agent.id) }}" data-confirmer="{{ 'Désactiver' if agent.est_actif else 'Réactiver' }} le compte de {{ agent.nom_complet }} ?"
+              data-confirmer-detail="{{ 'Il ne pourra plus se connecter.' if agent.est_actif else 'Il pourra de nouveau se connecter.' }}" data-confirmer-ok="{{ 'Désactiver' if agent.est_actif else 'Réactiver' }}"{% if agent.est_actif %} data-confirmer-danger{% endif %}>{{ csrf() }}
+          <button class="btn {{ 'danger' if agent.est_actif else '' }}" type="submit">{{ 'Désactiver le compte' if agent.est_actif else 'Réactiver le compte' }}</button></form>
+      </div>
+    </section>
+  </div>
+  <div class="pile">
+    <section class="carte" aria-labelledby="t-hist">
+      <h2 id="t-hist">Historique des modifications</h2>
+      {% if historique %}<ul class="liste">{% for e in historique %}
+        <li class="ligne"><span class="corps"><span class="titre">{{ e.action }}</span><span class="sous bloc-texte">{{ e.details }}</span></span><span class="petit muted">{{ e.horodatage|datetime_fr }}</span></li>
+      {% endfor %}</ul>{% else %}{{ vide('bouclier', 'Aucune modification') }}{% endif %}
+    </section>
+    <section class="carte" aria-labelledby="t-act">
+      <div class="entete-page sans-marge"><h2 id="t-act">Dernières actions de l'agent</h2><a class="petit" href="{{ url_for('admin.journal_agents', agent=agent.id) }}">Journal</a></div>
+      {% if actions %}<ul class="liste">{% for e in actions %}
+        <li class="ligne"><span class="corps"><span class="titre">{{ e.action }}</span><span class="sous bloc-texte">{{ e.details }}</span></span><span class="petit muted">{{ e.horodatage|datetime_fr }}</span></li>
+      {% endfor %}</ul>{% else %}{{ vide('journal', 'Aucune action enregistrée') }}{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

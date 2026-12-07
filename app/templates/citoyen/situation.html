@@ -1,67 +1,36 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip, csrf %}
-{% set onglet = 'situation' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, vide %}
 {% block titre %}Situation matrimoniale{% endblock %}
 {% block contenu %}
-<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.profil') }}" aria-label="Retour">{{ icon('retour') }}</a><span></span></div>
-<h1>Situation matrimoniale</h1>
-<div class="note violet">{{ icon('heart') }}<span><b>{{ personne.situation_matrimoniale }}</b><br>Calculée à partir de vos mariages. Un mariage n'est jamais effacé : il reste dans votre historique avec son état.</span></div>
-
-{% if erreur %}<div class="note bad" role="alert">{{ icon('info') }}<span>{{ erreur }}</span></div>{% endif %}
-<div class="cols">
-<div>
-<h2 style="margin-top:20px">Historique de mes mariages</h2>
-{% for m in mariages %}
-<div class="card">
-  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-    <div><b>Avec {{ m.conjoint_de(personne).nom_complet }}</b><br><span class="muted small">N° {{ m.numero }} · célébré le {{ m.date_celebration|date_fr }} · {{ m.regime.value|lower }}</span>
-      {% if m.date_dissolution %}<br><span class="muted small">Dissous le {{ m.date_dissolution|date_fr }}</span>{% endif %}</div>
-    {{ chip(m.etat.value, m.classe_etat) }}
-  </div>
-</div>
-{% else %}
-<div class="card plat muted">Aucun mariage enregistré.</div>
-{% endfor %}
-
-</div>
-<div>
-{% set en_cours = mariages|selectattr('en_cours')|list %}
-{% if en_cours %}
-<h2 style="margin-top:20px">Déposer un justificatif</h2>
-<p class="muted">Pour libérer une demande de mariage bloquée, déposez le document scanné d'un décès ou d'un divorce. Un agent autorisé le validera ou le rejettera avec un motif.</p>
-<form method="post" enctype="multipart/form-data" class="card">
-  {{ csrf() }}
-  <label class="lbl" for="mariage_id" style="margin-top:0">Mariage concerné</label>
-  <select class="input" id="mariage_id" name="mariage_id" required>
-    {% for m in en_cours %}<option value="{{ m.id }}" {{ 'disabled' if m.id in en_attente_ids }}>{{ m.numero }} · avec {{ m.conjoint_de(personne).nom_complet }}{{ ' (justificatif en attente)' if m.id in en_attente_ids }}</option>{% endfor %}
-  </select>
-  <label class="lbl">Type de justificatif</label>
-  <label class="choix"><input type="radio" name="type" value="DECES" required><b style="display:inline">Décès du conjoint</b></label>
-  <label class="choix"><input type="radio" name="type" value="DIVORCE"><b style="display:inline">Divorce</b></label>
-  <label class="lbl" for="date_evenement">Date du décès ou du jugement</label>
-  <input class="input" id="date_evenement" name="date_evenement" type="date" max="{{ today }}" required>
-  <label class="lbl" for="reference_piece">N° du certificat ou du jugement</label>
-  <input class="input" id="reference_piece" name="reference_piece" maxlength="60" placeholder="Ex. TGI-DLA-2026-1184">
-  <label class="lbl" for="fichier">Document scanné</label>
-  <input class="input" id="fichier" name="fichier" type="file" accept=".pdf,.png,.jpg,.jpeg" required>
-  <div class="aide">PDF, PNG ou JPG · 5 Mo maximum. Le fichier est stocké de façon protégée.</div>
-  <button class="btn btn-primary btn-block" style="margin-top:18px" type="submit">Déposer le justificatif</button>
-</form>
-{% endif %}
-
-{% if justificatifs %}
-<h2 style="margin-top:22px">Mes justificatifs</h2>
-{% for j in justificatifs %}
-<div class="card">
-  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-    <div><b>{{ j.type.value }}</b><br><span class="muted small">Mariage {{ j.mariage.numero }} · déposé le {{ j.date_depot|date_fr }}</span><br>
-      <a class="small" href="{{ url_for('citoyen.justificatif_fichier', justificatif_id=j.id) }}" target="_blank" rel="noopener">Voir le document</a></div>
-    {{ chip(j.statut.value, j.classe_statut) }}
-  </div>
-  {% if j.motif_rejet %}<div class="note bad" style="margin-bottom:0">{{ icon('info') }}<span><b>Motif du rejet :</b> {{ j.motif_rejet }}</span></div>{% endif %}
-</div>
-{% endfor %}
-{% endif %}
-</div>
+<div class="entete-page"><h1>Situation matrimoniale</h1></div>
+<section class="carte-statut bloc-espace" aria-label="Situation actuelle">
+  <span class="ic">{{ i('anneaux') }}</span>
+  <div><span class="petit">Situation actuelle</span><strong>{{ personne.situation_matrimoniale }}</strong>
+    <span class="petit">Calculée à partir de vos mariages. Un mariage n'est jamais effacé : il reste dans votre historique avec son état.</span></div>
+</section>
+<div class="deux-col large-gauche">
+  <section class="carte" aria-labelledby="t-hist">
+    <h2 id="t-hist">Historique de mes mariages</h2>
+    {% if mariages %}
+    <ul class="liste">
+      {% for m in mariages %}
+      <li class="ligne">
+        <span class="corps"><span class="titre">Avec {{ m.conjoint_de(personne).nom_complet }}</span>
+          <span class="sous bloc-texte">N° {{ m.numero }} · célébré le {{ m.date_celebration|date_fr }} · {{ m.regime.value|lower }}</span>
+          {% if m.date_dissolution %}<span class="sous bloc-texte">Dissous le {{ m.date_dissolution|date_fr }}</span>{% endif %}
+          {% if m.id in en_attente_ids %}<span class="sous bloc-texte">Justificatif en attente de traitement</span>{% endif %}</span>
+        {{ badge(m.etat) }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ vide('anneaux', 'Aucun mariage enregistré') }}
+    {% endif %}
+  </section>
+  <section class="encadre" aria-labelledby="t-just">
+    <h2 id="t-just">Un mariage a pris fin ?</h2>
+    <p class="petit">Pour mettre à jour votre situation, déposez le document scanné d'un décès ou d'un divorce. Un agent autorisé le validera ou le rejettera avec un motif.</p>
+    <a class="btn bloc" href="{{ url_for('citoyen.justificatifs') }}">{{ i('dissolution') }}Déposer un justificatif</a>
+  </section>
 </div>
 {% endblock %}

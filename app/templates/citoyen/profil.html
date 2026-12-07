@@ -1,36 +1,43 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip, csrf %}
-{% set onglet = 'profil' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf %}
 {% block titre %}Mon profil{% endblock %}
 {% block contenu %}
 {% set p = user.personne %}
-<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.accueil') }}" aria-label="Retour">{{ icon('retour') }}</a><span></span></div>
-<div style="display:flex;gap:16px;align-items:center;margin-bottom:22px">
-  <span class="avatar grand">{{ user.initiales }}</span>
-  <div><h1 style="margin:0">{{ p.nom_complet }}</h1><span class="muted">{{ user.login }}</span> {{ chip('Compte ' ~ user.statut.value|lower, user.classe_statut) }}</div>
+<div class="entete-page">
+  <div class="identite">
+    <span class="avatar-grand" aria-hidden="true">{{ user.initiales }}</span>
+    <div><h1>{{ p.nom_complet }}</h1><span class="muted">{{ user.login }}</span> {{ badge(user.statut, 'Compte ' ~ user.statut.value|lower) }}</div>
+  </div>
 </div>
-<div class="cols">
-<div>
-<div class="muted small" style="font-weight:700;margin-bottom:6px">Identité civile</div>
-<div class="groupe">
-  <div class="kv"><span>N° de CNI</span><span>{{ user.cni_affichee or '—' }}{% if user.rattachement_en_attente %} <span class="chip chip-warn">À confirmer</span>{% endif %}</span></div>
-  <div class="kv"><span>Né(e) le</span><span>{{ p.date_naissance|date_fr }} à {{ p.lieu_naissance }}</span></div>
-  <div class="kv"><span>Sexe</span><span>{{ p.sexe.value }}</span></div>
-</div>
-<p class="muted small">Pour corriger votre identité, adressez-vous au centre d'état civil.</p>
-<div class="muted small" style="font-weight:700;margin:16px 0 6px">Contact</div>
-<div class="groupe">
-  <div class="kv"><span>Téléphone</span><span>{{ user.telephone or '—' }}</span></div>
-  <div class="kv"><span>E-mail</span><span>{{ user.email or '—' }}</span></div>
-</div>
-</div>
-<div>
-<div class="muted small" style="font-weight:700;margin-bottom:6px">Mon état civil</div>
-{% if not user.rattachement_en_attente %}<div class="groupe">
-  <a class="lien-liste" href="{{ url_for('citoyen.situation') }}"><span>{{ icon('heart') }} Situation matrimoniale<br><span class="muted small">{{ p.situation_matrimoniale }}</span></span>{{ icon('chevron') }}</a>
-</div>{% endif %}
-<form method="post" action="{{ url_for('auth.deconnexion') }}">{{ csrf() }}
-  <button class="btn btn-danger btn-block" type="submit">{{ icon('logout') }} Se déconnecter</button></form>
-</div>
+<div class="deux-col">
+  <div class="pile">
+    <section class="carte" aria-labelledby="t-id">
+      <h2 id="t-id">Identité civile</h2>
+      <dl class="dl">
+        <dt>Numéro de CNI</dt><dd>{{ user.cni_affichee or '—' }}{% if user.rattachement_en_attente %} {{ badge('ALERTE', 'À confirmer') }}{% endif %}</dd>
+        <dt>Né(e) le</dt><dd>{{ p.date_naissance|date_fr }} à {{ p.lieu_naissance }}</dd>
+        <dt>Sexe</dt><dd>{{ p.sexe.value }}</dd>
+      </dl>
+      <p class="petit muted">Pour corriger votre identité, adressez-vous au centre d'état civil.</p>
+    </section>
+    <section class="carte" aria-labelledby="t-contact">
+      <h2 id="t-contact">Contact</h2>
+      <dl class="dl"><dt>Téléphone</dt><dd>{{ user.telephone or '—' }}</dd><dt>E-mail</dt><dd>{{ user.email or '—' }}</dd></dl>
+    </section>
+  </div>
+  <div class="pile">
+    <section class="carte" aria-labelledby="t-ec">
+      <h2 id="t-ec">Mon état civil</h2>
+      <ul class="liste">
+        {% if not user.rattachement_en_attente %}
+        <li><a class="ligne" href="{{ url_for('citoyen.situation') }}">{{ i('anneaux') }}<span class="corps"><span class="titre">Situation matrimoniale</span><span class="sous bloc-texte">{{ p.situation_matrimoniale }}</span></span>{{ i('fleche') }}</a></li>
+        <li><a class="ligne" href="{{ url_for('citoyen.justificatifs') }}">{{ i('dissolution') }}<span class="corps"><span class="titre">Justificatifs</span><span class="sous bloc-texte">Décès ou divorce</span></span>{{ i('fleche') }}</a></li>
+        {% endif %}
+        <li><a class="ligne" href="{{ url_for('notifications.centre') }}">{{ i('cloche') }}<span class="corps"><span class="titre">Notifications</span></span>{{ i('fleche') }}</a></li>
+      </ul>
+    </section>
+    <form method="post" action="{{ url_for('auth.deconnexion') }}">{{ csrf() }}
+      <button class="btn danger bloc" type="submit">{{ i('sortie') }}Se déconnecter</button></form>
+  </div>
 </div>
 {% endblock %}

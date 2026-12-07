@@ -1,0 +1,24 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i %}
+{% block titre %}Nouvelle demande{% endblock %}
+{% block contenu %}
+<a class="btn discret compact retour-lien" href="{{ url_for('citoyen.accueil') }}">{{ i('retour') }}Accueil</a>
+<h1>Nouvelle demande</h1>
+<p class="muted">Quel acte souhaitez-vous faire établir ? Vous pouvez faire une demande pour vous-même ou pour l'un de vos enfants.</p>
+{% if user.rattachement_en_attente %}
+<div class="encadre alerte">Votre rattachement est en attente de confirmation : les nouvelles demandes seront possibles après le passage au centre d'état civil.</div>
+{% else %}
+<div class="deux-col bloc-espace-haut">
+  <a class="tuile" href="{{ url_for('citoyen.nouvelle_naissance') }}">
+    <span class="ic">{{ i('bebe') }}</span>
+    <span class="corps"><strong>Acte de naissance</strong><span class="sous">Informations sur l'enfant et ses parents · 5 étapes</span></span>{{ i('fleche') }}</a>
+  <a class="tuile" href="{{ url_for('citoyen.nouvelle_mariage') }}">
+    <span class="ic">{{ i('anneaux') }}</span>
+    <span class="corps"><strong>Acte de mariage</strong><span class="sous">Les deux futurs époux et le régime matrimonial · 4 étapes</span></span>{{ i('fleche') }}</a>
+</div>
+{% endif %}
+<div class="encadre bloc-espace-haut">
+  <strong>Bon à savoir</strong>
+  <p class="petit sans-marge">Pour un mariage, la situation matrimoniale des deux époux est vérifiée avant l'enregistrement. Après l'enregistrement, prenez rendez-vous : les formalités administratives et financières se font en personne au centre d'état civil. L'application ne gère aucun paiement.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{#- Fiche d'un dossier et actions de traitement. Variables : d (Demande), retour (adresse après action). -#}
+{% from "partials/macros.html" import i, badge, csrf %}
+{% set st = d.statut.name %}
+<section class="carte" aria-labelledby="t-infos-{{ d.id }}">
+  <h2 id="t-infos-{{ d.id }}">Informations fournies par le citoyen</h2>
+  <dl class="dl">
+  {% if d.type == 'naissance' %}
+    <dt>Enfant</dt><dd>{{ d.enfant.nom_complet }}</dd>
+    <dt>Sexe</dt><dd>{{ d.enfant.sexe.value }}</dd>
+    <dt>Né(e) le</dt><dd>{{ d.date_naissance_enfant|date_fr }} à {{ d.heure_naissance|heure_fr }}</dd>
+    <dt>Lieu</dt><dd>{{ d.lieu_naissance_enfant }}</dd>
+    <dt>Père</dt><dd>{{ d.enfant.pere.nom_complet if d.enfant.pere else 'Non déclaré' }}</dd>
+    <dt>Mère</dt><dd>{{ d.enfant.mere.nom_complet if d.enfant.mere else '—' }}</dd>
+    <dt>Déclarant</dt><dd>{{ d.declarant_lien }}</dd>
+    {% if d.observations %}<dt>Observations</dt><dd>{{ d.observations }}</dd>{% endif %}
+  {% else %}
+    <dt>Futur époux</dt><dd>{{ d.epoux.nom_complet }}</dd>
+    <dt>CNI de l'époux</dt><dd>{{ d.epoux.numero_cni }} · {{ d.epoux.situation_matrimoniale }}</dd>
+    <dt>Future épouse</dt><dd>{{ d.epouse.nom_complet }}</dd>
+    <dt>CNI de l'épouse</dt><dd>{{ d.epouse.numero_cni }} · {{ d.epouse.situation_matrimoniale }}</dd>
+    <dt>Régime</dt><dd>{{ d.regime.value }}</dd>
+    <dt>Célébration prévue</dt><dd>{{ d.date_celebration|date_fr }}</dd>
+  {% endif %}
+    <dt>Centre</dt><dd>{{ d.centre }}</dd>
+    <dt>Demandeur</dt><dd>{{ d.citoyen.nom_complet }} ({{ d.citoyen.login }})</dd>
+    <dt>Déposée le</dt><dd>{{ d.date_depot|datetime_fr }}</dd>
+  </dl>
+</section>
+
+<section class="carte" aria-labelledby="t-trait-{{ d.id }}">
+  <h2 id="t-trait-{{ d.id }}">Traitement du dossier</h2>
+  <p class="petit muted">Aucun paiement n'est géré par l'application : l'agent constate que les formalités financières ont été accomplies en présentiel.</p>
+  {% if st in ('ENREGISTREE', 'RDV_PRIS') %}
+  <form method="post" action="{{ url_for('agent.formalites', demande_id=d.id) }}">{{ csrf() }}
+    <input type="hidden" name="retour" value="{{ retour }}">
+    <label class="case"><input type="checkbox" name="formalites_ok" id="formalites-{{ d.id }}"> Formalités administratives et financières vérifiées</label>
+    <button class="btn bloc" type="submit" data-active-avec="#formalites-{{ d.id }}">Constater les formalités</button>
+  </form>
+  {% elif st == 'EN_VERIFICATION' %}
+  <div class="encadre petit bloc-espace">{{ i('ok') }} Formalités constatées le {{ d.date_formalites|datetime_fr }}.</div>
+  <form method="post" action="{{ url_for('agent.valider', demande_id=d.id) }}" data-confirmer="Valider le dossier {{ d.reference }} ?"
+        data-confirmer-detail="L'acte sera établi et numéroté. Cette action est définitive." data-confirmer-ok="Valider">{{ csrf() }}
+    <input type="hidden" name="retour" value="{{ retour }}">
+    <button class="btn bloc" type="submit">Valider le dossier</button></form>
+  {% elif st == 'VALIDEE' %}
+  <div class="encadre petit bloc-espace">{{ i('ok') }} Dossier validé le {{ d.date_validation|datetime_fr }}. L'acte n° {{ d.acte.numero_acte }} est établi.</div>
+  <form method="post" action="{{ url_for('agent.disponible', demande_id=d.id) }}">{{ csrf() }}
+    <input type="hidden" name="retour" value="{{ retour }}">
+    <button class="btn bloc" type="submit">Rendre l'acte disponible</button></form>
+  {% elif st == 'ACTE_DISPONIBLE' %}
+  <div class="encadre petit">{{ i('ok') }} L'acte est disponible pour le citoyen depuis le {{ d.date_disponibilite|datetime_fr }}.</div>
+  {% else %}
+  <div class="message-page erreur">{{ i('x') }}<span><strong>Dossier rejeté.</strong> Motif : {{ d.motif_rejet }}</span></div>
+  {% endif %}
+
+  {% if st in ('ENREGISTREE', 'RDV_PRIS', 'EN_VERIFICATION') %}
+  <details class="rejet">
+    <summary class="btn danger bloc">Rejeter le dossier</summary>
+    <form method="post" action="{{ url_for('agent.rejeter', demande_id=d.id) }}" data-valider>{{ csrf() }}
+      <input type="hidden" name="retour" value="{{ retour }}">
+      <div class="champ"><label for="motif-{{ d.id }}">Motif du rejet <span class="obligatoire" aria-hidden="true">*</span></label>
+        <p class="aide">Le motif sera communiqué au citoyen.</p>
+        <textarea id="motif-{{ d.id }}" name="motif" required maxlength="400" data-msg-requis="Indiquez le motif du rejet."></textarea></div>
+      <button class="btn danger bloc" type="submit">Confirmer le rejet</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if d.agent %}<p class="petit muted">Dernier agent : {{ d.agent.nom_complet }}</p>{% endif %}
+</section>
+
+{% if d.rendez_vous %}
+<section class="carte" aria-labelledby="t-rdv-{{ d.id }}">
+  <h2 id="t-rdv-{{ d.id }}">Rendez-vous</h2>
+  <ul class="liste">
+  {% for r in d.rendez_vous %}<li class="ligne"><span class="corps">{{ r.creneau.date|jour_long }} {{ r.creneau.date|date_fr }} à {{ r.creneau.heure_debut|heure_fr }}</span>{{ badge(r.statut) }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if d.acte %}
+<section class="carte" aria-labelledby="t-acte-{{ d.id }}">
+  <h2 id="t-acte-{{ d.id }}">Acte établi</h2>
+  <dl class="dl"><dt>Numéro</dt><dd>{{ d.acte.numero_acte }}</dd><dt>Établi le</dt><dd>{{ d.acte.date_etablissement|date_fr }}</dd>
+    <dt>Disponible</dt><dd>{{ 'Oui' if d.acte.disponible else 'Non' }}</dd></dl>
+</section>
+{% endif %}

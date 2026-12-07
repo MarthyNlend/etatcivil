@@ -1,0 +1,72 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, champ, refus, stepper_entete, vide %}
+{% block titre %}Justificatifs{% endblock %}
+{% if erreur %}{% set modale_refus = {"titre": "Justificatif refusé", "detail": erreur, "niveau": "ERREUR"} %}{% endif %}
+{% block contenu %}
+<div class="deux-col large-gauche">
+  <section aria-labelledby="t-depot">
+  {% if mariages %}
+    <div class="stepper-grille stepper-simple">
+      <div>
+        {{ stepper_entete("Déposer un justificatif", url_for('citoyen.situation')) }}
+        {% if erreur %}{{ refus('Justificatif refusé', erreur) }}{% endif %}
+        <form method="post" action="{{ url_for('citoyen.justificatifs') }}" enctype="multipart/form-data" data-etapes{% if erreur %} data-etape-initiale="0"{% endif %}>
+          {{ csrf() }}
+          <section data-etape data-titre="Mariage concerné">
+            <fieldset class="champ"><legend id="t-depot">Mariage concerné <span class="obligatoire" aria-hidden="true">*</span></legend>
+              <div class="choix">
+                {% for m in mariages %}
+                <label><input type="radio" name="mariage_id" value="{{ m.id }}" required {{ 'checked' if form.get('mariage_id')|string == m.id|string or mariages|length == 1 }}>
+                  <span>{{ m.numero }} · avec {{ m.conjoint_de(user.personne).nom_complet }}<span class="aide bloc-texte">Célébré le {{ m.date_celebration|date_fr }}</span></span></label>
+                {% endfor %}
+              </div></fieldset>
+            <fieldset class="champ"><legend>Type de justificatif <span class="obligatoire" aria-hidden="true">*</span></legend>
+              <div class="choix choix-2">
+                <label><input type="radio" name="type" value="DECES" required {{ 'checked' if form.get('type') == 'DECES' }}> Décès du conjoint</label>
+                <label><input type="radio" name="type" value="DIVORCE" {{ 'checked' if form.get('type') == 'DIVORCE' }}> Divorce</label>
+              </div></fieldset>
+          </section>
+          <section data-etape data-titre="Pièce justificative" hidden>
+            {{ champ('date_evenement', 'Date du décès ou du jugement', form, type='date', attrs='max="' ~ today ~ '" data-msg-max="La date ne peut pas être dans le futur."') }}
+            {{ champ('reference_piece', 'Numéro du certificat ou du jugement', form, requis=False, aide='Par exemple : TGI-DLA-2026-1184', attrs='maxlength="60"') }}
+            <div class="champ"><label for="fichier">Document scanné <span class="obligatoire" aria-hidden="true">*</span></label>
+              <p class="aide" id="aide-fichier">PDF, PNG ou JPG · 5 Mo maximum. Le fichier est stocké de façon protégée.</p>
+              <input id="fichier" name="fichier" type="file" accept=".pdf,.png,.jpg,.jpeg" required aria-describedby="aide-fichier"></div>
+          </section>
+          <section data-etape data-titre="Récapitulatif" data-recap hidden>
+            <div data-recap-zone></div>
+            <div class="encadre petit">{{ i('info') }} Un agent autorisé examinera le document. Si le justificatif est validé, le mariage sera dissous et votre situation mise à jour.</div>
+          </section>
+          <div class="stepper-nav">
+            <button type="button" class="btn secondaire" data-prec>Précédent</button>
+            <button type="button" class="btn" data-suiv>Continuer</button>
+            <button type="submit" class="btn" data-envoi>Déposer le justificatif</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <h1 id="t-depot">Justificatifs</h1>
+    <div class="carte">{{ vide('dissolution', 'Aucun mariage en cours à dissoudre', "Un justificatif de décès ou de divorce ne concerne qu'un mariage en cours sans justificatif déjà en attente.") }}</div>
+  {% endif %}
+  </section>
+  <section class="carte" aria-labelledby="t-mes">
+    <h2 id="t-mes">Mes justificatifs</h2>
+    {% if justificatifs %}
+    <ul class="liste">
+    {% for j in justificatifs %}
+      <li class="ligne ligne-haut">
+        <span class="corps"><span class="titre">{{ j.type.value }}</span>
+          <span class="sous bloc-texte">Mariage {{ j.mariage.numero }} · déposé le {{ j.date_depot|date_fr }}</span>
+          <a class="petit" href="{{ url_for('citoyen.justificatif_fichier', justificatif_id=j.id) }}" target="_blank" rel="noopener">Voir le document</a>
+          {% if j.motif_rejet %}<span class="sous bloc-texte motif"><strong>Motif du rejet :</strong> {{ j.motif_rejet }}</span>{% endif %}</span>
+        {{ badge(j.statut) }}
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}
+      {{ vide('demandes', 'Aucun justificatif déposé') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

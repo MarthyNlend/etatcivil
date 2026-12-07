@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import i, messages_en_page %}
+{% block corps %}
+<div class="split">
+  {% include "public/_cote.html" %}
+  <main class="volet" id="contenu" tabindex="-1">
+    <div class="boite pile">
+      <a class="marque marque-mobile" href="{{ url_for('auth.index') }}"><span class="logo">{{ i('logo') }}</span><span>État civil en ligne</span></a>
+      {{ messages_en_page(messages.erreurs) }}
+      {% block contenu %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

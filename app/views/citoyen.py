@@ -16,6 +16,7 @@ from ..security import role_requis, utilisateur_courant
 from ..services import (annuler_rendez_vous, enregistrer_fichier, generer_reference_demande,
                         obtenir_ou_creer_personne, prendre_rendez_vous)
 from ..pdf import generer_pdf_acte
+from ..services import notifier, notifier_agents_autorises
 from ..utils import (CENTRE_PAR_DEFAUT, CENTRES, ErreurMetier, cni_valide, nettoyer_cni,
                      parse_date, parse_heure, texte)
 
@@ -60,8 +61,14 @@ def accueil():
     u = _moi()
     demandes = (Demande.query.filter_by(citoyen_id=u.id)
                 .order_by(Demande.date_depot.desc()).limit(4).all())
+    toutes = Demande.query.filter_by(citoyen_id=u.id).all()
+    rdv_a_venir = (RendezVous.query.join(Demande, RendezVous.demande_id == Demande.id)
+                   .join(Creneau, RendezVous.creneau_id == Creneau.id)
+                   .filter(Demande.citoyen_id == u.id, Creneau.date >= date.today(),
+                           RendezVous.statut.in_([StatutRdv.PLANIFIE, StatutRdv.CONFIRME])).count())
     return render_template("citoyen/accueil.html", demandes=demandes, prochain=_prochain_rdv(u),
-                           actifs=Demande.query.filter_by(citoyen_id=u.id).count())
+                           en_cours=sum(1 for d in toutes if not d.est_terminee), nb_rdv=rdv_a_venir,
+                           nb_actes=len(Acte.trouver_actes_disponibles(u, inclure_enfants=True)))
 
 
 def _prochain_rdv(u):
@@ -124,6 +131,13 @@ def demande_detail(demande_id):
     return render_template("citoyen/demande_detail.html", d=d, etapes=_etapes(d), RANG=RANG)
 
 
+@bp.route("/demandes/nouvelle")
+@role_requis(Citoyen)
+def nouvelle_demande():
+    """Choix du type d'acte demandé (maquette 05)."""
+    return render_template("citoyen/nouvelle_demande.html")
+
+
 # ----------------------------------------------------------------------------
 # Nouvelle demande de naissance (5 étapes)
 # ----------------------------------------------------------------------------
@@ -165,6 +179,7 @@ def nouvelle_naissance():
         form = request.form.to_dict()
         try:
             demande = _creer_demande_naissance(u, request.form)
+            _notifier_depot(u, demande)
             db.session.commit()
             flash(f"Demande enregistrée. Référence : {demande.reference}. L'acte n'est pas encore "
                   "disponible : prenez rendez-vous pour les formalités au service.", "ok")
@@ -174,6 +189,13 @@ def nouvelle_naissance():
             erreur, etape = str(e), 4
     return render_template("citoyen/nouvelle_naissance.html", form=form, erreur=erreur,
                            etape=etape, liens=LIENS_DECLARANT, today=date.today().isoformat())
+
+
+def _notifier_depot(u, demande):
+    notifier(u, "Demande enregistrée",
+             f"Votre demande d'acte de {demande.libelle_type.lower()} est enregistrée sous la référence "
+             f"{demande.reference}. Prenez rendez-vous pour les formalités au centre.", "SUCCES",
+             url_for("citoyen.demande_detail", demande_id=demande.id))
 
 
 def _creer_demande_naissance(u, form):
@@ -254,6 +276,7 @@ def nouvelle_mariage():
         form = request.form.to_dict()
         try:
             demande = _creer_demande_mariage(u, request.form)
+            _notifier_depot(u, demande)
             db.session.commit()
             flash(f"Demande enregistrée. Référence : {demande.reference}. La situation matrimoniale "
                   "des deux futurs époux a été vérifiée.", "ok")
@@ -463,25 +486,55 @@ def profil():
 @bp.route("/profil/situation", methods=["GET", "POST"])
 @role_requis(Citoyen)
 def situation():
+    """Situation matrimoniale et historique des mariages (maquette 11, RG8)."""
+    if request.method == "POST":           # dépôt d'un justificatif (adresse conservée)
+        return _traiter_depot()
     u = _moi()
     p = u.personne
-    erreur = None
-    if request.method == "POST":
-        try:
-            _deposer_justificatif(u, request.form, request.files.get("fichier"))
-            db.session.commit()
-            flash("Justificatif déposé. Un agent autorisé va l'examiner.", "ok")
-            return redirect(url_for("citoyen.situation"))
-        except ErreurMetier as e:
-            db.session.rollback()
-            erreur = str(e)
     mariages = sorted(p.mariages(), key=lambda m: m.date_celebration, reverse=True)
+    return render_template("citoyen/situation.html", personne=p, mariages=mariages,
+                           en_attente_ids=_mariages_en_attente(u))
+
+
+@bp.route("/justificatifs", methods=["GET", "POST"])
+@role_requis(Citoyen)
+def justificatifs():
+    """Dépôt en étapes d'un justificatif de décès ou de divorce et suivi des dépôts (BF8)."""
+    if request.method == "POST":
+        return _traiter_depot()
+    return _page_justificatifs()
+
+
+def _mariages_en_attente(u):
+    return {j.mariage_id for j in Justificatif.query.filter_by(deposant_id=u.id, statut=StatutJustificatif.EN_ATTENTE)}
+
+
+def _page_justificatifs(erreur=None, form=None):
+    u = _moi()
+    en_attente = _mariages_en_attente(u)
+    mariages = [m for m in u.personne.mariages_en_cours() if m.id not in en_attente]
     mes_justificatifs = (Justificatif.query.filter_by(deposant_id=u.id)
                          .order_by(Justificatif.date_depot.desc()).all())
-    en_attente_ids = {j.mariage_id for j in mes_justificatifs if j.statut == StatutJustificatif.EN_ATTENTE}
-    return render_template("citoyen/situation.html", personne=p, mariages=mariages,
-                           justificatifs=mes_justificatifs, en_attente_ids=en_attente_ids,
-                           erreur=erreur, today=date.today().isoformat(), TypeJustificatif=TypeJustificatif)
+    return render_template("citoyen/justificatifs.html", mariages=mariages, justificatifs=mes_justificatifs,
+                           erreur=erreur, form=form or {"mariage_id": request.args.get("mariage", "")},
+                           today=date.today().isoformat(), TypeJustificatif=TypeJustificatif)
+
+
+def _traiter_depot():
+    u = _moi()
+    try:
+        justificatif = _deposer_justificatif(u, request.form, request.files.get("fichier"))
+        db.session.flush()
+        notifier_agents_autorises(
+            "Justificatif à examiner",
+            f"{justificatif.type.value} déposé pour le mariage {justificatif.mariage.numero}.",
+            url_for("agent.dissolutions"))
+        db.session.commit()
+        flash("Justificatif déposé. Un agent autorisé va l'examiner.", "ok")
+        return redirect(url_for("citoyen.justificatifs"))
+    except ErreurMetier as e:
+        db.session.rollback()
+        return _page_justificatifs(str(e), request.form.to_dict())
 
 
 def _deposer_justificatif(u, form, fichier):
@@ -508,6 +561,7 @@ def _deposer_justificatif(u, form, fichier):
         nom_fichier=nom_stockage, nom_original=nom_original, deposant=u, mariage=mariage,
         defunt=mariage.conjoint_de(u.personne) if type_j == TypeJustificatif.DECES else None)
     db.session.add(justificatif)
+    return justificatif
 
 
 @bp.route("/profil/justificatifs/<int:justificatif_id>/fichier")

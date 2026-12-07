@@ -1,146 +1,355 @@
-/* Comportements d'interface (JavaScript natif, sans dépendance) */
-document.addEventListener("DOMContentLoaded", () => {
+/* État civil en ligne – comportements d'interface (repris de core.js, version Django).
+   Les pages sont rendues par le serveur et fonctionnent sans JavaScript ; ce fichier n'ajoute que
+   l'interface : modales, notifications flottantes, formulaires en étapes, menu repliable. */
+(() => {
+  "use strict";
+  const $ = (sel, racine = document) => racine.querySelector(sel);
+  const $$ = (sel, racine = document) => Array.from(racine.querySelectorAll(sel));
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const icone = (nom, classe = "i") => `<svg class="${classe}" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
 
-  /* ---------- assistant en étapes ---------- */
-  document.querySelectorAll("form[data-stepper]").forEach((form) => {
-    const etapes = [...form.querySelectorAll(".step")];
-    const barre = form.querySelector(".progres");
-    const info = form.querySelector(".etape-info") || document.querySelector(".etape-info");
-    const prec = form.querySelector("[data-precedent]");
-    const suiv = form.querySelector("[data-suivant]");
-    const envoi = form.querySelector("[data-envoyer]");
-    const recap = form.querySelector("[data-recap]");
-    let courante = Math.min(parseInt(form.dataset.start || "0", 10), etapes.length - 1);
+  /* ------------------------------------------------------------ Modale */
+  let modaleOuverte = false;
+  const fileToasts = [];
 
-    etapes.forEach(() => barre.appendChild(document.createElement("i")));
+  /** Modale bloquante : refus d'une règle, confirmation d'une action irréversible.
+   *  Renvoie une promesse résolue avec la valeur du bouton choisi (false si Échap). */
+  function modale({ titre, message = "", html = "", niveau = "INFO", boutons }) {
+    return new Promise((resoudre) => {
+      const d = document.createElement("dialog");
+      d.className = "modale";
+      d.setAttribute("aria-labelledby", "modale-titre");
+      const nomIcone = { ERREUR: "alerte", SUCCES: "ok", ALERTE: "alerte" }[niveau] || "info";
+      boutons = boutons || [{ libelle: "J'ai compris", valeur: true }];
+      d.innerHTML = `<div class="modale-corps">
+          <div class="modale-icone ${niveau}">${icone(nomIcone)}</div>
+          <h2 id="modale-titre">${esc(titre)}</h2>
+          ${message ? `<p>${esc(message)}</p>` : ""}${html}
+          <div class="boutons">${boutons.map((b, i) =>
+            `<button type="button" class="btn ${b.classe || (i === 0 ? "" : "secondaire")}" data-i="${i}">${esc(b.libelle)}</button>`).join("")}</div>
+        </div>`;
+      document.body.appendChild(d);
+      modaleOuverte = true;
+      const fermer = (valeur) => {
+        d.close();
+        d.remove();
+        modaleOuverte = false;
+        resoudre(valeur);
+        viderFileToasts();
+      };
+      d.addEventListener("cancel", (e) => { e.preventDefault(); fermer(false); });
+      $$("[data-i]", d).forEach((b) => b.addEventListener("click", () => fermer(boutons[+b.dataset.i].valeur)));
+      d.showModal();
+      const premier = $(".boutons .btn", d);
+      if (premier) premier.focus();
+    });
+  }
 
-    const valeur = (champ) => {
-      if (champ.type === "radio") return champ.checked ? (champ.dataset.texte || champ.value) : null;
-      if (champ.type === "checkbox") return champ.checked ? "Oui" : null;
-      if (champ.tagName === "SELECT") return champ.value ? champ.options[champ.selectedIndex].text : "";
-      if (champ.type === "date" && champ.value) return champ.value.split("-").reverse().join("/");
-      return champ.value;
-    };
+  function confirmer(titre, message, libelleOk = "Confirmer", danger = false) {
+    return modale({ titre, message, niveau: danger ? "ALERTE" : "INFO",
+      boutons: [{ libelle: libelleOk, valeur: true, classe: danger ? "danger" : "" }, { libelle: "Annuler", valeur: false }] });
+  }
 
-    const construireRecap = () => {
-      if (!recap) return;
-      recap.innerHTML = "";
-      etapes.slice(0, -1).forEach((etape) => {
-        const lignes = [];
-        etape.querySelectorAll("[data-label]").forEach((c) => {
-          const v = valeur(c);
-          if (v !== null && v !== "") lignes.push([c.dataset.label, v]);
-        });
-        if (!lignes.length) return;
-        const bloc = document.createElement("div");
-        bloc.className = "bloc";
-        const titre = document.createElement("h3");
-        titre.style.margin = "12px 0 2px";
-        titre.textContent = etape.dataset.titre || "";
-        bloc.appendChild(titre);
-        lignes.forEach(([l, v]) => {
-          const li = document.createElement("div");
-          li.className = "ligne";
-          const dt = document.createElement("dt"); dt.textContent = l;
-          const dd = document.createElement("dd"); dd.textContent = v;
-          li.append(dt, dd);
-          bloc.appendChild(li);
-        });
-        recap.appendChild(bloc);
+  /* ------------------------------------------------------------ Toasts */
+  function toast(titre, message = "", { lien = "", duree = 7000, niveau = "SUCCES" } = {}) {
+    if (modaleOuverte) { fileToasts.push([titre, message, { lien, duree, niveau }]); return; }
+    const zone = $("#toasts");
+    if (!zone) return;
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = `${icone(niveau === "SUCCES" ? "ok" : "info")}<div class="t-corps"><strong>${esc(titre)}</strong>${esc(message)}
+      ${lien ? ` <a href="${esc(lien)}">Voir</a>` : ""}</div>
+      <button type="button" class="btn-icone" aria-label="Fermer la notification">${icone("x")}</button>`;
+    zone.appendChild(t);
+    let minuteur;
+    const demarrer = () => { minuteur = setTimeout(() => t.remove(), duree); };
+    const suspendre = () => clearTimeout(minuteur);
+    t.addEventListener("mouseenter", suspendre);
+    t.addEventListener("mouseleave", demarrer);
+    t.addEventListener("focusin", suspendre);
+    t.addEventListener("focusout", demarrer);
+    $("button", t).addEventListener("click", () => t.remove());
+    demarrer();
+  }
+  function viderFileToasts() { while (!modaleOuverte && fileToasts.length) toast(...fileToasts.shift()); }
+
+  /* ------------------------------------------- Formulaires et erreurs */
+  function messageValidite(el) {
+    const v = el.validity;
+    if (v.valid) return "";
+    const libelle = ($(`label[for="${el.id}"]`)?.textContent || "Ce champ").replace("*", "").trim();
+    if (v.valueMissing) return el.dataset.msgRequis || `Renseignez : ${libelle.toLowerCase()}.`;
+    if (v.patternMismatch) return el.dataset.msgFormat || "Le format n'est pas valide.";
+    if (v.typeMismatch && el.type === "email") return "Saisissez une adresse e-mail valide, par exemple nom@exemple.cm.";
+    if (v.rangeOverflow) return el.dataset.msgMax || "La valeur est trop grande.";
+    if (v.rangeUnderflow) return el.dataset.msgMin || "La valeur est trop petite.";
+    if (v.tooShort || v.tooLong) return "La longueur n'est pas valide.";
+    return el.validationMessage;
+  }
+
+  function erreurSousChamp(el, message) {
+    const champ = el.closest(".champ") || el.parentElement;
+    champ.classList.add("invalide");
+    $$(".erreur-champ", champ).forEach((e) => e.remove());
+    const id = "err-" + (el.id || el.name || Math.random().toString(36).slice(2)).replace(/\W/g, "-");
+    const p = document.createElement("p");
+    p.className = "erreur-champ";
+    p.id = id;
+    p.innerHTML = `${icone("alerte")}<span>${esc(message)}</span>`;
+    champ.appendChild(p);
+    el.setAttribute("aria-invalid", "true");
+    el.setAttribute("aria-describedby", id);
+  }
+
+  function validerChamps(conteneur) {
+    let premier = null;
+    $$("input, select, textarea", conteneur).forEach((el) => {
+      if (el.disabled || el.closest("[hidden]") || el.type === "hidden") return;
+      const champ = el.closest(".champ");
+      if (champ) { champ.classList.remove("invalide"); $$(".erreur-champ", champ).forEach((e) => e.remove()); }
+      el.removeAttribute("aria-invalid");
+      const msg = messageValidite(el);
+      if (msg) { erreurSousChamp(el, msg); premier = premier || el; }
+    });
+    if (premier) premier.focus();
+    return !premier;
+  }
+
+  function effacerSiCorrige(el) {
+    const champ = el.closest(".champ");
+    if (!champ || !champ.classList.contains("invalide")) return;
+    const groupe = el.type === "radio" ? $$(`[name="${CSS.escape(el.name)}"]`, champ) : [el];
+    if (groupe.some((x) => messageValidite(x))) return;
+    $$(".erreur-champ", champ).forEach((x) => x.remove());
+    champ.classList.remove("invalide");
+    groupe.forEach((x) => { x.removeAttribute("aria-invalid"); x.removeAttribute("aria-describedby"); });
+  }
+
+  function activerValidationSortie(form) {
+    form.noValidate = true;
+    form.addEventListener("input", (e) => effacerSiCorrige(e.target));
+    form.addEventListener("change", (e) => effacerSiCorrige(e.target));
+    form.addEventListener("focusout", (e) => {
+      const el = e.target;
+      if (!el.matches("input, select, textarea") || el.type === "radio") return;
+      const champ = el.closest(".champ");
+      if (!champ) return;
+      const msg = messageValidite(el);
+      if (msg && (el.value || champ.classList.contains("invalide"))) { erreurSousChamp(el, msg); return; }
+      $$(".erreur-champ", champ).forEach((x) => x.remove());
+      champ.classList.remove("invalide");
+      el.removeAttribute("aria-invalid");
+    });
+    form.addEventListener("submit", (e) => { if (!validerChamps(form)) e.preventDefault(); });
+  }
+
+  /* --------------------------------------------------------- Stepper */
+  /** Récapitulatif générique : libellé et valeur de chaque champ renseigné, étape par étape. */
+  function recapitulatif(stepper) {
+    const blocs = stepper.etapes.slice(0, -1).map((etape, i) => {
+      if (etape.hidden === undefined) return "";
+      const lignes = [];
+      $$("input, select, textarea", etape).forEach((el) => {
+        if (!el.name || el.type === "hidden" || el.type === "password" || el.disabled || el.closest("[data-hors-recap]")) return;
+        if ((el.type === "radio" || el.type === "checkbox") && !el.checked) return;
+        let valeur = el.value;
+        if (el.tagName === "SELECT") valeur = el.selectedOptions[0]?.textContent || "";
+        if (el.type === "radio" || el.type === "checkbox") valeur = el.closest("label")?.textContent.trim() || valeur;
+        if (el.type === "file") valeur = el.files[0]?.name || "";
+        if (el.type === "date" && valeur) valeur = valeur.split("-").reverse().join("/");
+        if (!valeur) return;
+        const groupe = el.closest("fieldset")?.querySelector("legend");
+        const libelle = (el.type === "radio" && groupe ? groupe.textContent : $(`label[for="${el.id}"]`, stepper.form)?.textContent) || el.name;
+        lignes.push(`<dt>${esc(libelle.trim())}</dt><dd>${esc(valeur)}</dd>`);
       });
-    };
-
-    const afficher = () => {
-      etapes.forEach((e, i) => e.classList.toggle("actif", i === courante));
-      barre.querySelectorAll("i").forEach((b, i) => b.classList.toggle("fait", i <= courante));
-      info.textContent = `Étape ${courante + 1} sur ${etapes.length} · ${etapes[courante].dataset.titre || ""}`;
-      prec.style.visibility = courante === 0 ? "hidden" : "visible";
-      const derniere = courante === etapes.length - 1;
-      suiv.style.display = derniere ? "none" : "";
-      envoi.style.display = derniere ? "" : "none";
-      if (derniere) construireRecap();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
-    const valide = () => {
-      for (const c of etapes[courante].querySelectorAll("input, select, textarea")) {
-        if (!c.checkValidity()) { c.reportValidity(); return false; }
-      }
-      return true;
-    };
-
-    suiv.addEventListener("click", () => { if (valide()) { courante++; afficher(); } });
-    prec.addEventListener("click", () => { if (courante > 0) { courante--; afficher(); } });
-    form.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && e.target.tagName !== "TEXTAREA" && courante < etapes.length - 1) {
-        e.preventDefault(); suiv.click();
-      }
+      if (!lignes.length) return "";
+      return `<div class="recap-bloc"><div class="haut"><strong>${esc(etape.dataset.titre)}</strong>
+        <button type="button" class="btn discret compact" data-modifier="${i}">Modifier</button></div>
+        <dl class="dl">${lignes.join("")}</dl></div>`;
     });
-    afficher();
-  });
+    return blocs.join("");
+  }
 
-  /* ---------- copier dans le presse-papiers ---------- */
-  document.querySelectorAll("[data-copy]").forEach((b) => {
-    b.addEventListener("click", async () => {
-      const texte = b.dataset.copy;
-      try { await navigator.clipboard.writeText(texte); }
-      catch (e) {
-        const t = document.createElement("textarea"); t.value = texte; document.body.appendChild(t);
-        t.select(); document.execCommand("copy"); t.remove();
+  class Stepper {
+    /** form contient des <section data-etape data-titre="…">. Brouillon sauvegardé localement. */
+    constructor(form) {
+      this.form = form;
+      form._stepper = this;
+      this.etapes = $$("[data-etape]", form);
+      this.cle = form.dataset.brouillon || "";
+      const zone = form.closest(".stepper-grille") || form.parentElement;
+      this.titre = $(".etape-titre", zone);
+      this.numero = $(".etape-n", zone);
+      this.barre = $(".progression span", zone);
+      this.liste = $(".etapes-liste", zone);
+      if (this.liste) {
+        this.liste.innerHTML = this.etapes.map((e, i) => `<li><span class="num">${i + 1}</span>${esc(e.dataset.titre)}</li>`).join("");
       }
-      const ancien = b.innerHTML;
-      b.textContent = "Copié";
-      setTimeout(() => (b.innerHTML = ancien), 1400);
-    });
-  });
+      this.prec = $("[data-prec]", form);
+      this.suiv = $("[data-suiv]", form);
+      this.envoi = $("[data-envoi]", form);
+      this.prec.addEventListener("click", () => this.aller(this.i - 1));
+      this.suiv.addEventListener("click", () => { if (validerChamps(this.etapes[this.i])) this.aller(this.i + 1); });
+      form.addEventListener("click", (e) => {
+        const m = e.target.closest("[data-modifier]");
+        if (m) this.aller(+m.dataset.modifier);
+      });
+      activerValidationSortie(form);
+      // Après un refus du serveur, les valeurs saisies sont déjà dans la page : pas de brouillon.
+      if (form.dataset.etapeInitiale === undefined) this.restaurer();
+      form.addEventListener("input", () => this.sauver());
+      form.addEventListener("submit", () => this.effacerBrouillon());
+      this.aller(Math.min(+(form.dataset.etapeInitiale || 0), this.etapes.length - 1), false);
+    }
+    aller(i, focus = true) {
+      if (i < 0 || i >= this.etapes.length) return;
+      this.i = i;
+      this.etapes.forEach((e, k) => (e.hidden = k !== i));
+      const n = this.etapes.length;
+      if (this.numero) this.numero.textContent = `Étape ${i + 1} sur ${n}`;
+      if (this.titre) this.titre.textContent = this.etapes[i].dataset.titre;
+      if (this.barre) this.barre.style.width = `${((i + 1) / n) * 100}%`;
+      if (this.liste) $$("li", this.liste).forEach((li, k) => {
+        li.removeAttribute("aria-current");
+        if (k === i) li.setAttribute("aria-current", "step");
+        li.classList.toggle("faite", k < i);
+      });
+      this.prec.hidden = i === 0;
+      this.suiv.hidden = i === n - 1;
+      if (this.envoi) this.envoi.hidden = i !== n - 1;
+      const recap = this.etapes[i].dataset.recap !== undefined && $("[data-recap-zone]", this.etapes[i]);
+      if (recap) recap.innerHTML = recapitulatif(this);
+      if (focus) {
+        const t = this.titre || this.etapes[i];
+        t.tabIndex = -1;
+        t.focus();
+        window.scrollTo({ top: 0 });
+      }
+    }
+    sauver() {
+      if (!this.cle) return;
+      try {
+        const valeurs = {};
+        $$("input, select, textarea", this.form).forEach((el) => {
+          if (!el.name || el.name === "_csrf" || el.type === "password" || el.type === "file") return;
+          if (el.type === "radio" || el.type === "checkbox") { if (el.checked) valeurs[el.name] = el.value; } else valeurs[el.name] = el.value;
+        });
+        localStorage.setItem(this.cle, JSON.stringify(valeurs));
+      } catch (e) { /* stockage indisponible */ }
+    }
+    restaurer() {
+      if (!this.cle) return;
+      let valeurs = null;
+      try { valeurs = JSON.parse(localStorage.getItem(this.cle) || "null"); } catch (e) { /* ignoré */ }
+      if (!valeurs) return;
+      Object.entries(valeurs).forEach(([nom, v]) => {
+        $$(`[name="${CSS.escape(nom)}"]`, this.form).forEach((el) => {
+          if (el.type === "radio" || el.type === "checkbox") el.checked = el.value === v;
+          else if (!el.readOnly && el.type !== "file") el.value = v;
+        });
+      });
+      const info = $("[data-info-brouillon]");
+      if (info) info.hidden = false;
+    }
+    effacerBrouillon() { try { localStorage.removeItem(this.cle); } catch (e) { /* ignoré */ } }
+  }
 
-  /* ---------- bouton activé par une case à cocher ---------- */
-  document.querySelectorAll("[data-active-avec]").forEach((b) => {
-    const c = document.querySelector(b.dataset.activeAvec);
-    const maj = () => { b.classList.toggle("disabled", !c.checked); b.setAttribute("aria-disabled", String(!c.checked)); };
-    b.addEventListener("click", (e) => { if (!c.checked) e.preventDefault(); });
-    c.addEventListener("change", maj); maj();
-  });
+  /* --------------------------------------------------------- Divers */
+  async function copier(texte, bouton) {
+    try {
+      await navigator.clipboard.writeText(texte);
+    } catch (e) {
+      const t = document.createElement("textarea");
+      t.value = texte; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+    if (bouton) { const a = bouton.innerHTML; bouton.innerHTML = icone("ok") + "Copié"; setTimeout(() => (bouton.innerHTML = a), 2000); }
+  }
 
-  /* ---------- afficher / masquer le mot de passe ---------- */
-  document.querySelectorAll("[data-oeil]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const champ = document.querySelector(b.dataset.oeil);
-      champ.type = champ.type === "password" ? "text" : "password";
-    });
-  });
+  /* Menu repliable (agent, administrateur) */
+  function initMenu() {
+    const btn = $(".btn-menu"), nav = $(".nav-laterale"), voile = $(".voile");
+    if (!btn || !nav || !voile) return;
+    const basculer = (ouvrir) => {
+      nav.classList.toggle("ouverte", ouvrir);
+      voile.hidden = !ouvrir;
+      btn.setAttribute("aria-expanded", ouvrir);
+      if (ouvrir) $("a", nav).focus(); else btn.focus();
+    };
+    btn.addEventListener("click", () => basculer(!nav.classList.contains("ouverte")));
+    voile.addEventListener("click", () => basculer(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && nav.classList.contains("ouverte")) basculer(false); });
+  }
 
-  /* ---------- remplissage rapide (comptes de démonstration) ---------- */
-  document.querySelectorAll("[data-remplir]").forEach((b) => {
-    b.addEventListener("click", () => {
+  /** Messages transmis par le serveur : notifications flottantes et modale de refus d'une règle. */
+  function messagesServeur() {
+    const bloc = $("#messages-serveur");
+    if (!bloc) return;
+    let donnees = {};
+    try { donnees = JSON.parse(bloc.textContent); } catch (e) { return; }
+    (donnees.toasts || []).forEach((t) => toast(t.titre, t.message || "", { niveau: t.niveau || "SUCCES" }));
+    if (donnees.modale) {
+      const m = donnees.modale;
+      const html = m.marche_a_suivre
+        ? `<div class="encadre"><strong>Marche à suivre</strong><p class="petit" style="margin:4px 0 0">${esc(m.marche_a_suivre)}</p></div>` : "";
+      modale({ titre: m.titre, message: m.detail || "", html, niveau: m.niveau || "ERREUR" });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initMenu();
+    $$("form[data-etapes]").forEach((f) => new Stepper(f));
+    $$("form[data-valider]").forEach(activerValidationSortie);
+    $$("[data-afficher-mdp]").forEach((b) => b.addEventListener("click", () => {
+      const input = b.parentElement.querySelector("input");
+      const visible = input.type === "text";
+      input.type = visible ? "password" : "text";
+      b.setAttribute("aria-label", visible ? "Afficher le mot de passe" : "Masquer le mot de passe");
+      b.innerHTML = icone(visible ? "oeil" : "oeil-barre");
+    }));
+    $$("[data-copier]").forEach((b) => b.addEventListener("click", () => copier(b.dataset.copier, b)));
+    // Comptes de démonstration : remplit le formulaire de connexion.
+    $$("[data-remplir]").forEach((b) => b.addEventListener("click", () => {
       const [login, mdp] = b.dataset.remplir.split("|");
-      document.querySelector("#login").value = login;
-      document.querySelector("#mot_de_passe").value = mdp;
+      $("#login").value = login;
+      $("#mot_de_passe").value = mdp;
+      $("#mot_de_passe").focus();
+    }));
+    // Une case à cocher active un bouton (« J'ai noté mon mot de passe », « document vérifié »…).
+    $$("[data-active-avec]").forEach((el) => {
+      const caseACocher = $(el.dataset.activeAvec);
+      if (!caseACocher) return;
+      const maj = () => {
+        const actif = caseACocher.checked;
+        if (el.tagName === "A") { el.setAttribute("aria-disabled", String(!actif)); el.classList.toggle("inactif", !actif); }
+        else el.disabled = !actif;
+      };
+      caseACocher.addEventListener("change", maj);
+      maj();
+      if (el.tagName === "A") el.addEventListener("click", (e) => { if (!caseACocher.checked) e.preventDefault(); });
     });
-  });
-
-  /* ---------- feuille modale ---------- */
-  document.querySelectorAll("[data-ouvrir]").forEach((b) => {
-    b.addEventListener("click", (e) => { e.preventDefault(); document.querySelector(b.dataset.ouvrir).classList.add("ouvert"); });
-  });
-  document.querySelectorAll(".sheet-fond").forEach((f) => {
-    f.addEventListener("click", (e) => { if (e.target === f || e.target.closest("[data-fermer]")) f.classList.remove("ouvert"); });
-  });
-
-  /* ---------- choix d'un créneau ---------- */
-  const libelle = document.querySelector("#libelle-confirmer");
-  document.querySelectorAll(".creneaux input[name=creneau_id]").forEach((r) => {
-    r.addEventListener("change", () => {
-      if (libelle) libelle.textContent = `Confirmer le ${r.dataset.jour} à ${r.dataset.heure}`;
-      document.querySelector("#btn-confirmer").disabled = false;
+    // Actions irréversibles : confirmation dans une modale avant l'envoi du formulaire.
+    $$("form[data-confirmer]").forEach((f) => f.addEventListener("submit", async (e) => {
+      if (f.dataset.confirme === "1") return;
+      e.preventDefault();
+      const ok = await confirmer(f.dataset.confirmer, f.dataset.confirmerDetail || "", f.dataset.confirmerOk || "Confirmer",
+        f.dataset.confirmerDanger !== undefined);
+      if (ok) { f.dataset.confirme = "1"; f.requestSubmit(e.submitter); }
+    }));
+    // Tableaux : toute la ligne mène au dossier (le lien de la première cellule reste la cible accessible).
+    $$(".tableau tbody tr").forEach((tr) => {
+      const lien = $("a.lien-ligne", tr);
+      if (lien) tr.addEventListener("click", (e) => { if (!e.target.closest("a, button, form, input")) location.href = lien.href; });
     });
+    $$("[data-imprimer]").forEach((b) => b.addEventListener("click", () => window.print()));
+    // Liste déroulante qui recharge la page (choix de la demande, filtres) : le bouton reste pour le mode sans script.
+    $$("form[data-soumettre-au-changement]").forEach((f) => f.addEventListener("change", () => f.submit()));
+    // Pièce jointe : affiche le nom du fichier choisi.
+    $$("input[type=file][data-nom-fichier]").forEach((input) => input.addEventListener("change", () => {
+      const cible = $(input.dataset.nomFichier);
+      if (cible) cible.textContent = input.files[0] ? input.files[0].name : "";
+    }));
+    messagesServeur();
   });
 
-  /* ---------- confirmation avant une action sensible ---------- */
-  document.querySelectorAll("form[data-confirmer]").forEach((f) => {
-    f.addEventListener("submit", (e) => { if (!window.confirm(f.dataset.confirmer)) e.preventDefault(); });
-  });
-
-  /* ---------- fermeture des messages ---------- */
-  document.querySelectorAll(".flash").forEach((m) => setTimeout(() => { m.style.display = "none"; }, 9000));
-});
+  window.EC = { $, $$, esc, icone, modale, confirmer, toast, validerChamps, Stepper, copier };
+})();

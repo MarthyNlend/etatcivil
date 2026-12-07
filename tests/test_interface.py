@@ -1,0 +1,190 @@
+"""Interface transposée de la version Django (maquettes Claude Design) : écrans, navigation,
+centre de notifications et règles d'adaptation aux écrans."""
+import io
+import re
+from html import unescape
+import unittest
+from datetime import date
+from pathlib import Path
+
+from app.extensions import db
+from app.models import (AgentEtatCivil, Citoyen, Demande, DemandeNaissance, Justificatif, Mariage,
+                        Notification, StatutDemande, Utilisateur)
+from app.services import rendre_disponible, valider_dossier, verifier_formalites
+from tests.test_regles import BaseTest
+
+GABARITS = Path(__file__).resolve().parent.parent / "app" / "templates"
+
+
+class TestEcrans(BaseTest):
+    """Chaque écran s'affiche pour son rôle, dans la coquille commune."""
+
+    def verifier(self, client, urls):
+        for url in urls:
+            r = client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            html = r.get_data(as_text=True)
+            self.assertIn('class="app', html, url)                 # coquille commune
+            self.assertIn('id="i-logo"', html, url)                # planche d'icônes
+            self.assertIn('name="viewport"', html, url)
+
+    def test_ecrans_citoyen(self):
+        c = self.citoyen()
+        demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
+        acte = DemandeNaissance.query.filter_by(reference="NAI-2026-000184").one().acte
+        self.verifier(c, ["/accueil", "/demandes", f"/demandes/{demande.id}", "/demandes/nouvelle",
+                          "/demandes/naissance/nouvelle", "/demandes/mariage/nouvelle", "/rendez-vous",
+                          f"/rendez-vous/prendre?demande={demande.id}", "/actes", "/actes?onglet=enfants",
+                          f"/actes/{acte.id}", "/profil", "/profil/situation", "/justificatifs", "/notifications"])
+
+    def test_ecrans_agent(self):
+        a = self.agent()
+        demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
+        self.verifier(a, ["/agent/", "/agent/demandes", f"/agent/demandes?sel={demande.id}",
+                          f"/agent/demandes/{demande.id}", "/agent/rendez-vous", "/agent/dissolutions",
+                          "/agent/rattachements", "/notifications"])
+
+    def test_ecrans_super_administrateur(self):
+        s = self.client("ADM-0001", "Admin@2026")
+        agent = AgentEtatCivil.query.filter_by(login="AGT-2057").one()
+        self.verifier(s, ["/admin/", "/admin/agents", f"/admin/agents/{agent.id}/permissions",
+                          "/admin/journal-agents", "/admin/journal-admin", "/notifications"])
+
+    def test_ecrans_publics(self):
+        c = self.app.test_client()
+        for url in ("/connexion", "/inscription"):
+            html = c.get(url).get_data(as_text=True)
+            self.assertIn('class="split"', html, url)
+            self.assertIn("Plus Jakarta Sans", self.app.test_client().get("/static/css/app.css").get_data(as_text=True))
+
+    def test_choix_du_type_de_demande(self):
+        html = self.citoyen().get("/demandes/nouvelle").get_data(as_text=True)
+        self.assertIn("/demandes/naissance/nouvelle", html)
+        self.assertIn("/demandes/mariage/nouvelle", html)
+
+    def test_page_permissions_d_un_agent(self):
+        s = self.client("ADM-0001", "Admin@2026")
+        nadine = AgentEtatCivil.query.filter_by(login="AGT-2057").one()
+        html = s.get(f"/admin/agents/{nadine.id}/permissions").get_data(as_text=True)
+        self.assertIn("VALIDER_JUSTIFICATIF", html)
+        self.assertIn(nadine.nom_complet, html)
+
+    def test_liste_et_detail_des_demandes_de_l_agent(self):
+        demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
+        html = self.agent().get(f"/agent/demandes?sel={demande.id}").get_data(as_text=True)
+        self.assertIn('class="panneau-detail"', html)
+        self.assertIn('aria-selected="true"', html)
+
+
+class TestNavigation(BaseTest):
+    def liens(self, client, url):
+        html = client.get(url).get_data(as_text=True)
+        nav = re.search(r'<nav class="nav-laterale".*?</nav>', html, re.S).group(0)
+        return re.findall(r'href="([^"]+)"', nav)
+
+    def test_navigation_du_citoyen(self):
+        liens = self.liens(self.citoyen(), "/accueil")
+        for url in ("/accueil", "/demandes", "/rendez-vous", "/actes", "/profil/situation", "/justificatifs",
+                    "/notifications", "/profil"):
+            self.assertIn(url, liens)
+        html = self.citoyen().get("/accueil").get_data(as_text=True)
+        self.assertIn('class="nav-bas"', html)                     # barre du bas sur téléphone
+
+    def test_navigation_de_l_agent(self):
+        liens = self.liens(self.agent(), "/agent/")
+        for url in ("/agent/", "/agent/demandes", "/agent/rendez-vous", "/agent/dissolutions",
+                    "/agent/rattachements", "/notifications"):
+            self.assertIn(url, liens)
+        html = self.agent().get("/agent/").get_data(as_text=True)
+        self.assertIn('class="app bureau"', html)                  # menu repliable
+        self.assertIn("btn-menu", html)
+        self.assertNotIn('class="nav-bas"', html)
+
+    def test_navigation_du_super_administrateur(self):
+        liens = self.liens(self.client("ADM-0001", "Admin@2026"), "/admin/")
+        for url in ("/admin/", "/admin/agents", "/admin/journal-agents", "/admin/journal-admin", "/notifications"):
+            self.assertIn(url, liens)
+
+    def test_lien_actif_signale(self):
+        html = self.citoyen().get("/actes").get_data(as_text=True)
+        self.assertRegex(html, r'href="/actes"[^>]*aria-current="page"')
+
+
+class TestNotifications(BaseTest):
+    def citoyen_obj(self, login="CIT-48213"):
+        return Citoyen.query.filter_by(login=login).one()
+
+    def test_depot_d_une_demande_notifie_le_citoyen(self):
+        avant = Notification.query.filter_by(destinataire_id=self.citoyen_obj("CIT-77001").id).count()
+        from tests.test_regles import KEVIN, ROSE, donnees_mariage
+        self.citoyen("CIT-77001").post("/demandes/mariage/nouvelle", data=donnees_mariage(KEVIN, ROSE))
+        notes = Notification.query.filter_by(destinataire_id=self.citoyen_obj("CIT-77001").id).all()
+        self.assertEqual(len(notes), avant + 1)
+        self.assertIn("MAR-", notes[-1].message)
+
+    def test_traitement_d_un_dossier_notifie_le_demandeur(self):
+        demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
+        agent = AgentEtatCivil.query.filter_by(login="AGT-2041").one()
+        verifier_formalites(demande, agent)
+        valider_dossier(demande, agent)
+        rendre_disponible(demande, agent)
+        db.session.commit()
+        titres = [n.titre for n in Notification.query.filter_by(destinataire_id=demande.citoyen_id)]
+        for attendu in ("Formalités vérifiées", "Dossier validé", "Acte disponible"):
+            self.assertIn(attendu, titres)
+
+    def test_depot_d_un_justificatif_notifie_les_seuls_agents_autorises(self):
+        m = Mariage.query.filter_by(numero="AM-2015-000832").one()
+        self.citoyen("CIT-30571").post("/profil/situation", content_type="multipart/form-data", data={
+            "mariage_id": str(m.id), "type": "DIVORCE", "date_evenement": date.today().isoformat(),
+            "reference_piece": "REF-1", "fichier": (io.BytesIO(b"%PDF-1.4 test"), "piece.pdf")})
+        thomas = AgentEtatCivil.query.filter_by(login="AGT-2041").one()
+        nadine = AgentEtatCivil.query.filter_by(login="AGT-2057").one()
+        self.assertEqual(Notification.query.filter_by(destinataire_id=thomas.id, titre="Justificatif à examiner").count(), 1)
+        self.assertEqual(Notification.query.filter_by(destinataire_id=nadine.id, titre="Justificatif à examiner").count(), 0)
+
+    def test_centre_de_notifications_et_pastille(self):
+        moi = self.citoyen_obj()
+        db.session.add(Notification(destinataire=moi, titre="Essai", message="Message d'essai", niveau="INFO"))
+        db.session.commit()
+        c = self.citoyen()
+        html = unescape(c.get("/notifications").get_data(as_text=True))
+        self.assertIn("Message d'essai", html)
+        self.assertIn('class="pastille"', c.get("/accueil").get_data(as_text=True))
+        c.post("/notifications/tout-lire")
+        db.session.expire_all()
+        self.assertEqual(Notification.query.filter_by(destinataire_id=moi.id, lue=False).count(), 0)
+
+    def test_on_ne_lit_pas_les_notifications_d_un_autre(self):
+        autre = self.citoyen_obj("CIT-30571")
+        n = Notification(destinataire=autre, titre="Privé", message="Confidentiel", niveau="INFO")
+        db.session.add(n)
+        db.session.commit()
+        c = self.citoyen()
+        self.assertNotIn("Confidentiel", c.get("/notifications").get_data(as_text=True))
+        self.assertEqual(c.post(f"/notifications/{n.id}/lire").status_code, 404)
+
+
+class TestAdaptationAuxEcrans(unittest.TestCase):
+    def test_aucune_grille_definie_en_ligne(self):
+        """Un attribut style l'emporte sur les requêtes média : la grille ne se replierait plus sur téléphone."""
+        fautifs = []
+        for f in GABARITS.rglob("*.html"):
+            for n, ligne in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r'style="[^"]*(grid-template-columns|min-width:\s*\d{3,}px|width:\s*\d{3,}px)', ligne):
+                    fautifs.append(f"{f.relative_to(GABARITS)}:{n}")
+        self.assertEqual(fautifs, [])
+
+    def test_points_de_rupture_communs(self):
+        css = (GABARITS.parent / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        largeurs = set(re.findall(r"@media[^{]*?(?:min|max)-width:\s*(\d+)px", css))
+        # 599 et 839 sont les bornes complémentaires de 600 et 840 (requêtes max-width).
+        self.assertTrue(largeurs <= {"599", "600", "839", "840", "1200"}, largeurs)
+
+    def test_aucune_ressource_externe(self):
+        for f in list(GABARITS.rglob("*.html")) + [GABARITS.parent / "static" / "css" / "app.css"]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"(href|src)=\"https?://(?!127\.0\.0\.1)", str(f))
+
+
+if __name__ == "__main__":
+    unittest.main()

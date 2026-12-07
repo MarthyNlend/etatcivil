@@ -1,70 +1,64 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip %}
-{% set onglet = 'accueil' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, vide %}
 {% block titre %}Accueil{% endblock %}
 {% block contenu %}
-<div class="entete">
-  <div class="salut">Bonjour,<b>{{ user.personne.prenoms }}</b></div>
-  <a class="avatar" href="{{ url_for('citoyen.profil') }}" aria-label="Mon profil">{{ user.initiales }}</a>
+<div class="entete-page">
+  <div><p class="muted sans-marge">Bonjour,</p><h1>{{ user.personne.prenoms }}</h1></div>
+  {% if not user.rattachement_en_attente %}
+  <a class="btn masque-mobile" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('plus') }}Nouvelle demande</a>
+  {% endif %}
 </div>
 
 {% set ra = user.rattachement %}
 {% if ra and ra.statut.name == 'EN_ATTENTE' %}
-<div class="note warn" style="align-items:flex-start">{{ icon('acte') }}<div><b>Rattachement en attente de confirmation</b><br>Un dossier d'état civil à votre nom a été retrouvé. Présentez votre CNI originale à un agent du centre d'état civil pour le rattacher à votre compte. Vos actes et les nouvelles demandes seront accessibles après cette confirmation.</div></div>
+<div class="encadre alerte bloc-espace"><strong>Rattachement en attente de confirmation</strong>
+  <p class="petit sans-marge">Un dossier d'état civil à votre nom a été retrouvé. Présentez votre CNI originale à un agent du centre d'état civil pour le rattacher à votre compte. Vos actes et les nouvelles demandes seront accessibles après cette confirmation.</p></div>
 {% elif ra and ra.statut.name == 'REJETE' %}
-<div class="note bad" style="align-items:flex-start">{{ icon('x') }}<div><b>Rattachement refusé</b><br>{{ ra.motif_rejet }}</div></div>
+<div class="message-page erreur">{{ i('x') }}<span><strong>Rattachement refusé.</strong> {{ ra.motif_rejet }}</span></div>
 {% endif %}
-<div class="cols">
-<div>
+
 {% if not user.rattachement_en_attente %}
-<a class="cta" href="#feuille-demande" data-ouvrir="#feuille-demande" role="button">
-  <span class="pastille">{{ icon('plus', 26) }}</span>
-  <span><b>Nouvelle demande d'acte</b><span class="sous">Naissance ou mariage</span></span>
-  <span class="fl">{{ icon('chevron') }}</span>
-</a>
+<a class="carte-action masque-bureau bloc-espace" href="{{ url_for('citoyen.nouvelle_demande') }}">
+  <span class="ic">{{ i('plus') }}</span>
+  <span class="corps"><strong>Nouvelle demande d'acte</strong><span>Naissance ou mariage</span></span>{{ i('fleche') }}</a>
 {% endif %}
 
-<div class="titre-section"><h2>Prochain rendez-vous</h2></div>
-{% if prochain %}
-<div class="card plat"><div class="rdv-carte">
-  <div class="date-bloc"><small>{{ prochain.creneau.date|jour_court|upper }}</small><b>{{ '%02d' % prochain.creneau.date.day }}</b></div>
-  <div><b>{{ prochain.creneau.heure_debut|heure_fr }} · Formalités de {{ prochain.demande.libelle_type|lower }}</b><br>
-    <span class="muted">{{ prochain.demande.centre }}</span><br>
-    <span class="muted small">Réf. {{ prochain.demande.reference }}</span></div>
-</div></div>
-{% else %}
-<div class="card plat muted">Aucun rendez-vous à venir. Après l'enregistrement d'une demande, prenez rendez-vous pour effectuer les formalités au service d'état civil.</div>
-{% endif %}
-
-</div>
-<div>
-<div class="titre-section" style="margin-top:0"><h2>Mes demandes</h2><a href="{{ url_for('citoyen.demandes') }}"><b>Tout voir</b></a></div>
-{% if demandes %}
-<div class="liste-demandes">
-  {% for d in demandes %}
-  <a class="item" href="{{ url_for('citoyen.demande_detail', demande_id=d.id) }}">
-    <span><span style="font-weight:600">{{ d.libelle_type }} · {{ d.intitule }}</span><br><span class="muted small">{{ d.reference }}</span></span>
-    {{ chip(d.statut.value, d.classe_statut) }}
-  </a>
-  {% endfor %}
-</div>
-{% else %}
-<div class="card plat muted">Vous n'avez encore déposé aucune demande.</div>
-{% endif %}
-
-<div class="note">{{ icon('info') }}<span>L'application ne gère aucun paiement. Les formalités administratives et financières se font en présentiel au service d'état civil.</span></div>
-</div>
+<div class="compteurs bloc-espace">
+  <a class="compteur" href="{{ url_for('citoyen.demandes', filtre='cours') }}"><span class="n">{{ en_cours }}</span><span class="l">Demandes en cours</span></a>
+  <a class="compteur" href="{{ url_for('citoyen.rendez_vous') }}"><span class="n">{{ nb_rdv }}</span><span class="l">Rendez-vous à venir</span></a>
+  <a class="compteur" href="{{ url_for('citoyen.actes') }}"><span class="n">{{ nb_actes }}</span><span class="l">Actes disponibles</span></a>
+  <a class="compteur" href="{{ url_for('citoyen.situation') }}"><span class="n n-texte">{{ user.personne.situation_matrimoniale }}</span><span class="l">Situation matrimoniale</span></a>
 </div>
 
-<div class="sheet-fond" id="feuille-demande"><div class="sheet" role="dialog" aria-label="Nouvelle demande">
-  <div class="poignee"></div>
-  <div class="tete"><b>Nouvelle demande</b><button class="retour" type="button" data-fermer aria-label="Fermer">{{ icon('x') }}</button></div>
-  <h1 style="font-size:1.5rem">Quel acte demandez-vous ?</h1>
-  <p class="muted">Vous pouvez faire une demande pour vous-même ou pour l'un de vos enfants.</p>
-  <a class="tuile" href="{{ url_for('citoyen.nouvelle_naissance') }}"><span class="pastille">{{ icon('baby', 26) }}</span>
-    <span><b>Acte de naissance</b><span class="muted">Informations sur l'enfant et ses parents · 5 étapes</span></span><span class="fl">{{ icon('chevron') }}</span></a>
-  <a class="tuile" href="{{ url_for('citoyen.nouvelle_mariage') }}"><span class="pastille">{{ icon('heart', 26) }}</span>
-    <span><b>Acte de mariage</b><span class="muted">Les deux futurs époux · 4 étapes</span></span><span class="fl">{{ icon('chevron') }}</span></a>
-  <div class="note">{{ icon('info') }}<span>Pour un mariage, la situation matrimoniale des deux époux est vérifiée avant l'enregistrement. Après l'enregistrement, prenez rendez-vous pour les formalités au service.</span></div>
-</div></div>
+<div class="deux-col">
+  <section class="carte" aria-labelledby="t-dem">
+    <div class="entete-page sans-marge"><h2 id="t-dem">Mes dernières demandes</h2><a href="{{ url_for('citoyen.demandes') }}" class="petit">Tout voir</a></div>
+    {% if demandes %}
+    <ul class="liste">
+      {% for d in demandes %}
+      <li><a class="ligne" href="{{ url_for('citoyen.demande_detail', demande_id=d.id) }}">
+        {{ i('anneaux' if d.type == 'mariage' else 'bebe') }}
+        <span class="corps"><span class="titre">{{ d.libelle_type }} · {{ d.intitule }}</span><span class="sous bloc-texte">{{ d.reference }} · {{ d.date_depot|date_fr }}</span></span>
+        {{ badge(d.statut) }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ vide('demandes', "Aucune demande pour l'instant", '', 'Faire ma première demande', url_for('citoyen.nouvelle_demande')) }}
+    {% endif %}
+  </section>
+  <section class="carte" aria-labelledby="t-rdv">
+    <div class="entete-page sans-marge"><h2 id="t-rdv">Prochain rendez-vous</h2><a href="{{ url_for('citoyen.rendez_vous') }}" class="petit">Gérer</a></div>
+    {% if prochain %}
+    <div class="ligne">
+      <div class="bloc-date"><small>{{ prochain.creneau.date|jour_court }}</small><strong>{{ '%02d' % prochain.creneau.date.day }}</strong></div>
+      <span class="corps"><span class="titre">{{ prochain.creneau.heure_debut|heure_fr }} · Formalités de {{ prochain.demande.libelle_type|lower }}</span>
+        <span class="sous bloc-texte">{{ prochain.demande.centre }} · {{ prochain.demande.reference }}</span></span>
+      {{ badge(prochain.statut) }}</div>
+    {% else %}
+      <p class="vide">Aucun rendez-vous à venir.</p>
+      {% if en_cours %}<a class="btn secondaire bloc" href="{{ url_for('citoyen.prendre_rdv') }}">Prendre rendez-vous</a>{% endif %}
+    {% endif %}
+  </section>
+</div>
+<div class="encadre petit bloc-espace-haut">{{ i('info') }} L'application ne gère aucun paiement. Les formalités administratives et financières se font en présentiel au service d'état civil.</div>
 {% endblock %}

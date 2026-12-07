@@ -1,46 +1,53 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip, csrf %}
-{% set onglet = 'rdv' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, vide %}
 {% block titre %}Rendez-vous{% endblock %}
 {% block contenu %}
-<h1>Rendez-vous</h1>
-<div class="cols">
-<div>
+<div class="entete-page"><h1>Rendez-vous</h1></div>
 {% if sans_rdv %}
-<div class="note warn" style="flex-direction:column;gap:8px"><b>Rendez-vous à prendre</b>
+<section class="encadre alerte bloc-espace" aria-labelledby="t-aprendre">
+  <strong id="t-aprendre">Rendez-vous à prendre</strong>
+  <ul class="liste">
   {% for d in sans_rdv %}
-  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span>{{ d.libelle_type }} · {{ d.intitule }}<br><small>{{ d.reference }}</small></span>
-    <a class="btn btn-sm btn-primary" href="{{ url_for('citoyen.prendre_rdv', demande=d.id) }}">Choisir</a></div>
+    <li class="ligne"><span class="corps"><span class="titre">{{ d.libelle_type }} · {{ d.intitule }}</span><span class="sous bloc-texte">{{ d.reference }}</span></span>
+      <a class="btn compact" href="{{ url_for('citoyen.prendre_rdv', demande=d.id) }}">Choisir</a></li>
   {% endfor %}
-</div>
+  </ul>
+</section>
 {% endif %}
-
-<div class="titre-section" style="margin-top:0"><h2>À venir</h2></div>
-{% for r in a_venir %}
-<div class="card"><div class="rdv-carte">
-  <div class="date-bloc"><small>{{ r.creneau.date|jour_court|upper }}</small><b>{{ '%02d' % r.creneau.date.day }}</b></div>
-  <div><b>{{ r.creneau.heure_debut|heure_fr }} · Formalités de {{ r.demande.libelle_type|lower }}</b><br>
-    <span class="muted">{{ r.demande.centre }}</span><br><span class="muted small">Réf. {{ r.demande.reference }} · {{ r.creneau.date|date_fr }}</span></div>
-</div>
-<div class="row2" style="margin-top:14px">
-  <a class="btn btn-sm" href="{{ url_for('citoyen.prendre_rdv', demande=r.demande.id) }}">Modifier</a>
-  <form method="post" action="{{ url_for('citoyen.annuler_rdv', rdv_id=r.id) }}" data-confirmer="Annuler ce rendez-vous ?">{{ csrf() }}<button class="btn btn-danger btn-sm btn-block" type="submit">Annuler</button></form>
-</div></div>
-{% else %}
-<div class="card plat muted">Aucun rendez-vous à venir.</div>
-{% endfor %}
-
-</div>
-<div>
-{% if passes %}
-<div class="titre-section" style="margin-top:0"><h2>Historique</h2></div>
-<div class="liste-demandes">
-  {% for r in passes %}
-  <div class="item"><span>{{ r.creneau.date|date_fr }} à {{ r.creneau.heure_debut|heure_fr }}<br><span class="muted small">{{ r.demande.reference }}</span></span>{{ chip(r.statut.value, r.classe_statut) }}</div>
-  {% endfor %}
-</div>
-{% endif %}
-<div class="note">{{ icon('info') }}<span>Au rendez-vous, vous effectuez les formalités administratives et financières en présentiel. Aucun paiement n'est géré par l'application.</span></div>
-</div>
+<div class="deux-col">
+  <section class="carte" aria-labelledby="t-avenir">
+    <h2 id="t-avenir">À venir</h2>
+    {% for r in a_venir %}
+    <div class="rdv-bloc">
+      <div class="ligne">
+        <div class="bloc-date"><small>{{ r.creneau.date|jour_court }}</small><strong>{{ '%02d' % r.creneau.date.day }}</strong></div>
+        <span class="corps"><span class="titre">{{ r.creneau.heure_debut|heure_fr }} · Formalités de {{ r.demande.libelle_type|lower }}</span>
+          <span class="sous bloc-texte">{{ r.demande.centre }} · {{ r.demande.reference }} · {{ r.creneau.date|date_fr }}</span></span>
+        {{ badge(r.statut) }}
+      </div>
+      <div class="actions">
+        <a class="btn secondaire compact" href="{{ url_for('citoyen.prendre_rdv', demande=r.demande.id) }}">Modifier</a>
+        <form method="post" action="{{ url_for('citoyen.annuler_rdv', rdv_id=r.id) }}" data-confirmer="Annuler ce rendez-vous ?"
+              data-confirmer-detail="Le créneau sera libéré." data-confirmer-ok="Annuler le rendez-vous" data-confirmer-danger>{{ csrf() }}
+          <button class="btn danger compact" type="submit">Annuler</button></form>
+      </div>
+    </div>
+    {% else %}
+      {{ vide('rdv', 'Aucun rendez-vous à venir', "Après l'enregistrement d'une demande, prenez rendez-vous pour les formalités au centre.") }}
+    {% endfor %}
+  </section>
+  <div class="pile">
+    {% if passes %}
+    <section class="carte" aria-labelledby="t-hist">
+      <h2 id="t-hist">Historique</h2>
+      <ul class="liste">
+        {% for r in passes %}
+        <li class="ligne"><span class="corps"><span class="titre">{{ r.creneau.date|date_fr }} à {{ r.creneau.heure_debut|heure_fr }}</span><span class="sous bloc-texte">{{ r.demande.reference }}</span></span>{{ badge(r.statut) }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <div class="encadre petit">{{ i('info') }} Au rendez-vous, vous effectuez les formalités administratives et financières en présentiel. Aucun paiement n'est géré par l'application.</div>
+  </div>
 </div>
 {% endblock %}

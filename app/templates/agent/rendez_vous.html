@@ -1,64 +1,80 @@
-{% extends "staff_layout.html" %}
-{% from "partials/macros.html" import icon, chip, csrf %}
-{% set section = 'rdv' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, vide %}
 {% block titre %}Rendez-vous{% endblock %}
 {% block contenu %}
 {% set retour = url_for('agent.rendez_vous', semaine=lundi.isoformat(), jour=jour.isoformat()) %}
-<div class="contenu-tete">
-  <h1>Rendez-vous et disponibilités</h1>
-  <div class="recherche">
-    <a class="btn btn-sm" href="{{ url_for('agent.rendez_vous', semaine=precedente.isoformat()) }}" aria-label="Semaine précédente">{{ icon('retour', 18) }}</a>
-    <b>{{ jours[0]|date_fr }} – {{ jours[-1]|date_fr }}</b>
-    <a class="btn btn-sm" href="{{ url_for('agent.rendez_vous', semaine=suivante.isoformat()) }}" aria-label="Semaine suivante">{{ icon('chevron', 18) }}</a>
+<div class="entete-page">
+  <div><h1>Rendez-vous et disponibilités</h1><p class="muted sans-marge">Places prises / capacité · choisissez un jour pour voir le détail.</p></div>
+  <div class="nav-semaine">
+    <a class="btn-icone" href="{{ url_for('agent.rendez_vous', semaine=precedente.isoformat()) }}" aria-label="Semaine précédente">{{ i('retour') }}</a>
+    <strong>{{ jours[0]|date_fr }} – {{ jours[-1]|date_fr }}</strong>
+    <a class="btn-icone" href="{{ url_for('agent.rendez_vous', semaine=suivante.isoformat()) }}" aria-label="Semaine suivante">{{ i('fleche') }}</a>
   </div>
 </div>
-
-<div class="deux" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
-  <div class="card"><div class="table-wrap">
-    <p class="muted small" style="margin-top:0">Places prises / capacité · cliquez sur un créneau pour voir la journée.</p>
-    <table class="grille-sem">
-      <thead><tr><th></th>{% for j in jours %}<th class="{{ 'auj' if j == aujourdhui }}">{{ j|jour_court }} {{ '%02d' % j.day }}</th>{% endfor %}</tr></thead>
-      {% for h in heures %}
-      <tr><th>{{ h|heure_fr }}</th>
-        {% for j in jours %}{% set c = grille.get((j, h)) %}
-        <td>{% if c %}<a class="cell {{ 'ferme' if c.ferme else ('complet' if c.places_restantes == 0 else '') }} {{ 'sel' if j == jour }}" href="{{ url_for('agent.rendez_vous', semaine=lundi.isoformat(), jour=j.isoformat()) }}">{{ 'Fermé' if c.ferme else ('Complet' if c.places_restantes == 0 else (c.places_prises ~ '/' ~ c.capacite)) }}</a>{% else %}<span class="cell vide">·</span>{% endif %}</td>
-        {% endfor %}
-      </tr>
-      {% else %}<tr><td colspan="6" class="muted">Aucun créneau cette semaine. Ouvrez des créneaux ci-dessous.</td></tr>{% endfor %}
-    </table></div>
-
-    <details class="carte" style="margin-top:14px"><summary>{{ icon('plus', 18) }} Ouvrir des créneaux</summary><div class="corps">
-      <form method="post" action="{{ url_for('agent.creneaux_ouvrir') }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}">
-        <div class="row2"><div><label class="lbl" for="date_debut">Du</label><input class="input" type="date" id="date_debut" name="date_debut" value="{{ jours[0].isoformat() }}" required></div>
-          <div><label class="lbl" for="date_fin">Au</label><input class="input" type="date" id="date_fin" name="date_fin" value="{{ jours[-1].isoformat() }}" required></div></div>
-        <div class="row2"><div><label class="lbl" for="heure_debut">De</label><input class="input" type="time" id="heure_debut" name="heure_debut" value="08:30" required></div>
-          <div><label class="lbl" for="heure_fin">À</label><input class="input" type="time" id="heure_fin" name="heure_fin" value="11:30" required></div></div>
-        <div class="row2"><div><label class="lbl" for="pas">Durée (min)</label><input class="input" type="number" id="pas" name="pas" value="30" min="15" max="120" required></div>
-          <div><label class="lbl" for="capacite">Places par créneau</label><input class="input" type="number" id="capacite" name="capacite" value="3" min="1" max="20" required></div></div>
-        <p class="aide">Seuls les jours ouvrés (lundi à vendredi) sont créés ; les créneaux existants sont conservés.</p>
-        <button class="btn btn-primary" type="submit">Ouvrir les créneaux</button>
-      </form></div></details>
+<div class="deux-col large-gauche">
+  <div class="pile">
+    <section class="carte" aria-labelledby="t-planning">
+      <h2 id="t-planning">Planning de la semaine</h2>
+      {% if heures %}
+      <div class="planning">
+        <table class="grille-sem">
+          <thead><tr><th scope="col"><span class="lien-evitement">Heure</span></th>{% for j in jours %}<th scope="col"{% if j == aujourdhui %} aria-current="date"{% endif %}>{{ j|jour_court }} {{ '%02d' % j.day }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for h in heures %}
+          <tr><th scope="row">{{ h|heure_fr }}</th>
+            {% for j in jours %}{% set c = grille.get((j, h)) %}
+            <td data-label="{{ j|jour_court }} {{ '%02d' % j.day }}">{% if c %}<a class="cell{{ ' ferme' if c.ferme else (' complet' if c.places_restantes == 0 else '') }}" href="{{ url_for('agent.rendez_vous', semaine=lundi.isoformat(), jour=j.isoformat()) }}"{% if j == jour %} aria-current="true"{% endif %}>{{ 'Fermé' if c.ferme else ('Complet' if c.places_restantes == 0 else (c.places_prises ~ '/' ~ c.capacite)) }}</a>{% else %}<span class="cell vide" aria-label="Aucun créneau">·</span>{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ vide('rdv', 'Aucun créneau cette semaine', 'Ouvrez des créneaux avec le formulaire ci-dessous.') }}
+      {% endif %}
+    </section>
+    <details class="carte" {% if not heures %}open{% endif %}>
+      <summary class="resume-depliant">{{ i('plus') }}Ouvrir des créneaux</summary>
+      <form method="post" action="{{ url_for('agent.creneaux_ouvrir') }}" data-valider class="bloc-espace-haut">{{ csrf() }}
+        <input type="hidden" name="retour" value="{{ retour }}">
+        <div class="grille-2">
+          <div class="champ"><label for="date_debut">Du</label><input type="date" id="date_debut" name="date_debut" value="{{ jours[0].isoformat() }}" required></div>
+          <div class="champ"><label for="date_fin">Au</label><input type="date" id="date_fin" name="date_fin" value="{{ jours[-1].isoformat() }}" required></div>
+          <div class="champ"><label for="heure_debut">De</label><input type="time" id="heure_debut" name="heure_debut" value="08:30" required></div>
+          <div class="champ"><label for="heure_fin">À</label><input type="time" id="heure_fin" name="heure_fin" value="11:30" required></div>
+          <div class="champ"><label for="pas">Durée (minutes)</label><input type="number" id="pas" name="pas" value="30" min="15" max="120" required></div>
+          <div class="champ"><label for="capacite">Places par créneau</label><input type="number" id="capacite" name="capacite" value="3" min="1" max="20" required></div>
+        </div>
+        <p class="aide petit muted">Seuls les jours ouvrés (lundi à vendredi) sont créés ; les créneaux existants sont conservés.</p>
+        <button class="btn" type="submit">Ouvrir les créneaux</button>
+      </form>
+    </details>
   </div>
-
-  <div class="card panneau-jour">
-    <h2>{{ jour|jour_long }} {{ jour|date_fr }}</h2>
+  <section class="carte" aria-labelledby="t-jour">
+    <h2 id="t-jour">{{ jour|jour_long }} {{ jour|date_fr }}</h2>
     {% for c in du_jour %}
-    <div class="creneau">
-      <div class="creneau-tete">
-        <b>{{ c.heure_debut|heure_fr }}</b>
-        <span class="muted small">{{ c.places_prises }}/{{ c.capacite }} place(s){% if c.ferme %} · fermé{% endif %}</span>
-        <span>
-          <form class="inline" method="post" action="{{ url_for('agent.creneau_capacite', creneau_id=c.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><input type="hidden" name="delta" value="-1"><button class="btn btn-sm" type="submit" aria-label="Retirer une place">−</button></form>
-          <form class="inline" method="post" action="{{ url_for('agent.creneau_capacite', creneau_id=c.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><input type="hidden" name="delta" value="1"><button class="btn btn-sm" type="submit" aria-label="Ajouter une place">+</button></form>
-          <form class="inline" method="post" action="{{ url_for('agent.creneau_basculer', creneau_id=c.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><button class="btn btn-sm btn-danger" type="submit">{{ 'Rouvrir' if c.ferme else 'Fermer' }}</button></form>
+    <div class="creneau-detail">
+      <div class="tete">
+        <span><strong>{{ c.heure_debut|heure_fr }}</strong> <span class="petit muted">{{ c.places_prises }}/{{ c.capacite }} place(s){% if c.ferme %} · fermé{% endif %}</span></span>
+        <span class="en-ligne">
+          <form method="post" action="{{ url_for('agent.creneau_capacite', creneau_id=c.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><input type="hidden" name="delta" value="-1">
+            <button class="btn secondaire compact" type="submit" aria-label="Retirer une place au créneau de {{ c.heure_debut|heure_fr }}">−</button></form>
+          <form method="post" action="{{ url_for('agent.creneau_capacite', creneau_id=c.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><input type="hidden" name="delta" value="1">
+            <button class="btn secondaire compact" type="submit" aria-label="Ajouter une place au créneau de {{ c.heure_debut|heure_fr }}">+</button></form>
+          <form method="post" action="{{ url_for('agent.creneau_basculer', creneau_id=c.id) }}"{% if not c.ferme %} data-confirmer="Fermer le créneau de {{ c.heure_debut|heure_fr }} ?" data-confirmer-detail="Plus aucune réservation ne sera possible sur ce créneau." data-confirmer-ok="Fermer" data-confirmer-danger{% endif %}>{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}">
+            <button class="btn {{ 'secondaire' if c.ferme else 'danger' }} compact" type="submit">{{ 'Rouvrir' if c.ferme else 'Fermer' }}</button></form>
         </span>
       </div>
       {% for r in c.rendez_vous if r.statut != StatutRdv.ANNULE %}
-      <div class="rdv"><span>{{ r.demande.citoyen.nom_complet }}<br><a class="small" href="{{ url_for('agent.demande', demande_id=r.demande.id) }}">{{ r.demande.reference }}</a></span>
-        {% if r.est_actif %}<form class="inline" method="post" action="{{ url_for('agent.rdv_honorer', rdv_id=r.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}"><button class="btn btn-sm btn-primary" type="submit">Présent</button></form>{% else %}{{ chip(r.statut.value, r.classe_statut) }}{% endif %}</div>
+      <div class="rdv"><span>{{ r.demande.citoyen.nom_complet }}<br><a class="petit" href="{{ url_for('agent.demande', demande_id=r.demande.id) }}">{{ r.demande.reference }}</a></span>
+        {% if r.est_actif %}<form method="post" action="{{ url_for('agent.rdv_honorer', rdv_id=r.id) }}">{{ csrf() }}<input type="hidden" name="retour" value="{{ retour }}">
+          <button class="btn compact" type="submit">{{ i('ok') }}Présent</button></form>{% else %}{{ badge(r.statut) }}{% endif %}</div>
       {% endfor %}
     </div>
-    {% else %}<p class="muted">Aucun créneau ce jour-là.</p>{% endfor %}
-  </div>
+    {% else %}
+      {{ vide('rdv', 'Aucun créneau ce jour-là') }}
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}

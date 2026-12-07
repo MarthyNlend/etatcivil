@@ -1,24 +1,26 @@
-{% extends "base.html" %}
-{% from "partials/macros.html" import icon, csrf %}
+{% extends "public.html" if citoyen else "app.html" %}
+{% from "partials/macros.html" import i %}
 {% block titre %}{{ titre }}{% endblock %}
-{% block corps %}
-<main class="page-auth">
-  <div style="width:64px;height:64px;border-radius:18px;background:var(--ok-bg);color:var(--ok);display:flex;align-items:center;justify-content:center;margin-bottom:18px">{{ icon('check', 30) }}</div>
+{% block contenu %}
+<div class="pile boite-etroite">
+  <div class="modale-icone SUCCES">{{ i('ok') }}</div>
   <h1>{{ titre }}</h1>
-  <p class="muted">Voici les identifiants de connexion. Le mot de passe a été généré par le système et <b>ne sera plus affiché</b>.</p>
-  <div class="identifiants">
-    <div class="ligne"><div><small>Identifiant</small><strong>{{ login }}</strong></div>
-      <button class="btn btn-sm" type="button" data-copy="{{ login }}">{{ icon('copy', 18) }}</button></div>
-    <div class="ligne"><div><small>Mot de passe</small><strong>{{ mot_de_passe }}</strong></div>
-      <button class="btn btn-primary btn-sm" type="button" data-copy="{{ mot_de_passe }}">{{ icon('copy', 18) }} Copier</button></div>
+  <p class="muted">Notez ces informations maintenant : le mot de passe a été généré par le système et <strong>ne sera plus affiché</strong>.</p>
+  <div>
+    <span class="petit muted">Identifiant</span>
+    <div class="secret"><code>{{ login }}</code>
+      <button type="button" class="btn secondaire compact" data-copier="{{ login }}">{{ i('copier') }}Copier</button></div>
+    <span class="petit muted">Mot de passe</span>
+    <div class="secret"><code>{{ mot_de_passe }}</code>
+      <button type="button" class="btn compact" data-copier="{{ mot_de_passe }}">{{ i('copier') }}Copier</button></div>
   </div>
-  {% if email %}<div class="note">{{ icon('info') }}<span>Une copie a été préparée pour <b>{{ email }}</b> (envoi simulé en démonstration : voir le dossier <code>instance/outbox</code>).</span></div>{% endif %}
-  {% if en_attente %}<div class="note warn">{{ icon('acte') }}<span><b>Dossier existant retrouvé.</b> Pour le rattacher à votre compte, présentez votre CNI originale à un agent du centre d'état civil. En attendant sa confirmation, l'accès à vos actes et aux nouvelles demandes est suspendu.</span></div>{% endif %}
-  <label class="check"><input type="checkbox" id="note-mdp"> J'ai noté mon mot de passe</label>
+  {% if email %}<div class="encadre petit">{{ i('info') }} Une copie a été préparée pour <strong>{{ email }}</strong> (envoi simulé en démonstration : dossier <code>instance/outbox</code>).</div>{% endif %}
+  {% if en_attente %}<div class="encadre alerte petit"><strong>Dossier existant retrouvé.</strong> Pour le rattacher à votre compte, présentez votre CNI originale à un agent du centre d'état civil. En attendant sa confirmation, l'accès à vos actes et aux nouvelles demandes est suspendu.</div>{% endif %}
+  <label class="case"><input type="checkbox" id="note-mdp"> J'ai noté mon mot de passe</label>
   {% if citoyen %}
-    <a class="btn btn-primary btn-block" data-active-avec="#note-mdp" href="{{ url_for('citoyen.accueil') }}">Accéder à mon espace</a>
+    <a class="btn bloc" data-active-avec="#note-mdp" href="{{ url_for('citoyen.accueil') }}">Accéder à mon espace</a>
   {% else %}
-    <a class="btn btn-primary btn-block" data-active-avec="#note-mdp" href="{{ url_for('admin.agents') }}">Retour à la liste des agents</a>
+    <a class="btn bloc" data-active-avec="#note-mdp" href="{{ url_for('admin.agents') }}">Retour aux comptes agents</a>
   {% endif %}
-</main>
+</div>
 {% endblock %}

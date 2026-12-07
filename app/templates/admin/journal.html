@@ -1,23 +1,33 @@
-{% extends "staff_layout.html" %}
-{% from "partials/macros.html" import icon, pagination %}
-{% set section = 'journal-agents' if filtrable else 'journal-admin' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, pagination, vide %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
-<div class="contenu-tete"><div><h1>{{ titre }}</h1><span class="muted">Lecture seule : les entrées ne peuvent être ni modifiées ni supprimées (RG12).</span></div>
-  <span class="chip chip-neutral">{{ icon('lock', 14) }}&nbsp;Non modifiable</span></div>
+<div class="entete-page">
+  <div><h1>{{ titre }}</h1><p class="muted sans-marge">Lecture seule : les entrées ne peuvent être ni modifiées ni supprimées (RG12).</p></div>
+  {{ badge('INFO', 'Non modifiable') }}
+</div>
 {% if filtrable %}
-<form class="recherche" method="get" style="margin-bottom:12px">
-  <select class="input" name="agent" aria-label="Agent"><option value="">Tous les agents</option>{% for a in agents %}<option value="{{ a.id }}" {{ 'selected' if agent_id == a.id }}>{{ a.nom_complet }}</option>{% endfor %}</select>
-  <select class="input" name="action" aria-label="Action"><option value="">Toutes les actions</option>{% for a in actions %}<option value="{{ a }}" {{ 'selected' if action == a }}>{{ a }}</option>{% endfor %}</select>
-  <button class="btn btn-primary btn-sm" type="submit">Filtrer</button>
+<form class="barre-filtres" method="get" data-soumettre-au-changement>
+  <div class="champ"><label for="f-agent">Agent</label>
+    <select id="f-agent" name="agent"><option value="">Tous les agents</option>{% for a in agents %}<option value="{{ a.id }}" {{ 'selected' if agent_id == a.id }}>{{ a.nom_complet }}</option>{% endfor %}</select></div>
+  <div class="champ"><label for="f-action">Action</label>
+    <select id="f-action" name="action"><option value="">Toutes les actions</option>{% for a in actions %}<option value="{{ a }}" {{ 'selected' if action == a }}>{{ a }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn secondaire" type="submit">Filtrer</button></noscript>
 </form>
 {% endif %}
-<div class="card"><div class="table-wrap"><table class="tab">
-  <thead><tr><th>N°</th><th>Date et heure</th><th>Auteur</th><th>Action</th><th>Détails</th></tr></thead>
+{% if entrees %}
+<div class="cadre-tableau">
+<table class="tableau">
+  <thead><tr><th scope="col">N°</th><th scope="col">Date et heure</th><th scope="col">Auteur</th><th scope="col">Action</th><th scope="col">Détails</th></tr></thead>
+  <tbody>
   {% for e in entrees %}
-  <tr><td>{{ e.id }}</td><td>{{ e.horodatage|datetime_fr }}</td><td>{{ e.auteur.nom_complet }}<br><span class="muted small">{{ e.auteur.login }}</span></td><td><b>{{ e.action }}</b></td><td>{{ e.details }}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">Aucune entrée.</td></tr>{% endfor %}
-</table></div>
-{{ pagination(endpoint, page, total, pour_page, agent=agent_id, action=action) }}
+  <tr><td data-label="N°">{{ e.id }}</td><td data-label="Date et heure">{{ e.horodatage|datetime_fr }}</td>
+    <td data-label="Auteur">{{ e.auteur.nom_complet }} <span class="muted petit">{{ e.auteur.login }}</span></td>
+    <td data-label="Action"><strong>{{ e.action }}</strong></td><td data-label="Détails">{{ e.details }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
 </div>
+{% else %}<div class="carte">{{ vide('journal', 'Aucune entrée') }}</div>{% endif %}
+{{ pagination(endpoint, page, total, pour_page, agent=agent_id, action=action or None) }}
 {% endblock %}

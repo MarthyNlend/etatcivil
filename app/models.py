@@ -741,3 +741,22 @@ class Compteur(db.Model):
     __tablename__ = "compteur"
     cle = db.Column(db.String(20), primary_key=True)
     valeur = db.Column(db.Integer, nullable=False)
+
+
+class Notification(db.Model):
+    """Centre de notifications (maquette 03) : classe technique hors diagramme, comme dans la version Django."""
+
+    __tablename__ = "notification"
+    id = db.Column(db.Integer, primary_key=True)
+    destinataire_id = db.Column(db.Integer, db.ForeignKey("utilisateur.id"), nullable=False, index=True)
+    titre = db.Column(db.String(120), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    niveau = db.Column(db.String(6), nullable=False, default="INFO")      # SUCCES, INFO, ALERTE, ERREUR
+    lien = db.Column(db.String(200))
+    lue = db.Column(db.Boolean, nullable=False, default=False)
+    date = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    destinataire = db.relationship("Utilisateur")
+
+    @staticmethod
+    def non_lues(utilisateur):
+        return Notification.query.filter_by(destinataire_id=utilisateur.id, lue=False).count()

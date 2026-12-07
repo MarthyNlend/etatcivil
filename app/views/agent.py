@@ -11,7 +11,7 @@ from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMa
                       Rattachement, RendezVous, StatutDemande, StatutJustificatif, StatutRattachement,
                       StatutRdv)
 from ..security import role_requis, utilisateur_courant
-from ..services import (ErreurMetier, ecrire_pdf, journaliser, ouvrir_creneaux, rejeter_demande,
+from ..services import (ErreurMetier, ecrire_pdf, journaliser, notifier, ouvrir_creneaux, rejeter_demande,
                         rendre_disponible, valider_dossier, verifier_formalites)
 from ..utils import parse_date, parse_heure, texte
 
@@ -68,9 +68,12 @@ def demandes():
     liste = (requete.order_by(Demande.date_depot.desc())
              .offset((page - 1) * POUR_PAGE).limit(POUR_PAGE).all())
     compte = {s: Demande.query.filter_by(statut=s).count() for s in StatutDemande}
+    # Maquette 14 : liste et détail côte à côte sur ordinateur (?sel=<id>) ; sur téléphone, le
+    # détail occupe l'écran et la liste est masquée par la feuille de style.
+    sel = db.session.get(Demande, request.args.get("sel", type=int) or 0)
     return render_template("agent/demandes.html", demandes=liste, q=q, statut=statut_code,
                            type_demande=type_code, page=page, total=total, pour_page=POUR_PAGE,
-                           compte=compte, StatutDemande=StatutDemande)
+                           compte=compte, StatutDemande=StatutDemande, sel=sel)
 
 
 @bp.route("/demandes/<int:demande_id>")
@@ -89,7 +92,7 @@ def _action_demande(demande_id, action, message):
     except ErreurMetier as e:
         db.session.rollback()
         flash(str(e), "erreur")
-    return redirect(url_for("agent.demande", demande_id=demande_id))
+    return redirect(_retour(url_for("agent.demande", demande_id=demande_id)))
 
 
 @bp.route("/demandes/<int:demande_id>/formalites", methods=["POST"])
@@ -98,7 +101,7 @@ def formalites(demande_id):
     if not request.form.get("formalites_ok"):
         flash("Cochez la case pour confirmer que les formalités administratives et financières "
               "ont été accomplies en présentiel.", "erreur")
-        return redirect(url_for("agent.demande", demande_id=demande_id))
+        return redirect(_retour(url_for("agent.demande", demande_id=demande_id)))
     return _action_demande(demande_id, verifier_formalites,
                            "Formalités vérifiées pour la demande {ref}.")
 
@@ -245,10 +248,17 @@ def justificatif_traiter(justificatif_id):
                     ecrire_pdf(m.acte)          # archive mise à jour : mention marginale de dissolution
             journaliser(agent, "JUSTIFICATIF_VALIDE",
                         f"{j.type.name} · mariage(s) {', '.join(m.numero for m in dissous)} → {j.mariage.etat.value}")
+            for m in dissous:
+                for personne in m.conjoints:
+                    notifier(personne.compte, "Mariage dissous",
+                             f"Le mariage {m.numero} est {m.etat.value.lower()} : la situation matrimoniale est mise à jour.",
+                             "INFO", url_for("citoyen.situation"))
             message = "Justificatif validé : le mariage est dissous et les conjoints sont libérés du blocage."
         elif decision == "rejeter":
             j.rejeter(agent, request.form.get("motif", ""))
             journaliser(agent, "JUSTIFICATIF_REJETE", f"{j.type.name} · mariage {j.mariage.numero}")
+            notifier(j.deposant, "Justificatif rejeté", f"Votre justificatif pour le mariage {j.mariage.numero} "
+                     f"est rejeté : {j.motif_rejet}", "ERREUR", url_for("citoyen.justificatifs"))
             message = "Justificatif rejeté. Le motif sera visible par le citoyen."
         else:
             abort(400)
@@ -298,10 +308,13 @@ def rattachement_traiter(rattachement_id):
                 raise ErreurMetier("Cochez la case pour confirmer la vérification de la CNI originale.")
             r.valider(agent)
             journaliser(agent, "RATTACHEMENT_VALIDE", f"{r.citoyen.login} ↔ dossier de {r.dossier.nom_complet}")
+            notifier(r.citoyen, "Rattachement confirmé", "Votre compte est relié à votre dossier : "
+                     "vos actes sont maintenant accessibles.", "SUCCES", url_for("citoyen.actes"))
             message = "Rattachement confirmé : le citoyen accède maintenant à son dossier et à ses actes."
         elif decision == "rejeter":
             r.rejeter(agent, request.form.get("motif", ""))
             journaliser(agent, "RATTACHEMENT_REJETE", f"{r.citoyen.login} · {r.motif_rejet[:100]}")
+            notifier(r.citoyen, "Rattachement refusé", f"Motif : {r.motif_rejet}", "ERREUR", url_for("citoyen.profil"))
             message = "Rattachement refusé. Le motif sera visible par le citoyen."
         else:
             abort(400)

@@ -1,38 +1,38 @@
-{% extends "citoyen/layout.html" %}
-{% from "partials/macros.html" import icon, chip %}
-{% set onglet = 'actes' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, vide %}
 {% block titre %}Mes actes{% endblock %}
 {% block contenu %}
-{% set sur_enfants = request.args.get('onglet') == 'enfants' %}
-<h1>Mes actes</h1>
-<div class="onglets" role="tablist">
-  <a class="{{ '' if sur_enfants else 'actif' }}" href="{{ url_for('citoyen.actes') }}">Mes actes ({{ nb_moi }})</a>
-  <a class="{{ 'actif' if sur_enfants }}" href="{{ url_for('citoyen.actes', onglet='enfants') }}">Mes enfants ({{ nb_enfants }})</a>
-</div>
-<div class="cartes-actes">
+<div class="entete-page"><h1>Mes actes</h1></div>
+<nav class="onglets" aria-label="Actes affichés">
+  <a href="{{ url_for('citoyen.actes') }}"{% if onglet == 'moi' %} aria-current="page"{% endif %}>Mes actes ({{ nb_moi }})</a>
+  <a href="{{ url_for('citoyen.actes', onglet='enfants') }}"{% if onglet == 'enfants' %} aria-current="page"{% endif %}>Mes enfants ({{ nb_enfants }})</a>
+</nav>
+{% if liste %}
+<div class="grille-actes">
 {% for a in liste %}
-<div class="card carte-acte">
-  <div class="corps">
-    <span class="pastille-acte {{ 'mariage' if a.type == 'mariage' }}">{{ icon('heart' if a.type == 'mariage' else 'baby', 26) }}</span>
-    <div>
-      <div class="muted small" style="font-weight:700">{{ a.libelle_type }}</div>
-      <div class="titre-acte">{% if a.type == 'mariage' %}Avec {{ a.mariage.conjoint_de(user.personne).nom_complet }}{% else %}{{ a.personne.nom_complet }}{% endif %}</div>
-      <div class="muted small">N° {{ a.numero_acte }} · établi le {{ a.date_etablissement|date_fr }}</div>
-      <div class="puces">
-        {{ chip('Disponible', 'chip-ok') }}
-        {% if a.type == 'mariage' %}{{ chip(a.mariage.etat.value, a.mariage.classe_etat) }}{% endif %}
-        {% if a.type == 'naissance' and a.personne.est_decede %}{{ chip('Décédé(e)', 'chip-neutral') }}{% endif %}
-      </div>
+  <article class="carte carte-acte">
+    <div class="ligne">
+      <span class="tuile-ic">{{ i('anneaux' if a.type == 'mariage' else 'bebe') }}</span>
+      <span class="corps">
+        <span class="etape-n bloc-texte">{{ a.libelle_type }}</span>
+        <span class="titre bloc-texte">{% if a.type == 'mariage' %}Avec {{ a.mariage.conjoint_de(user.personne).nom_complet }}{% else %}{{ a.personne.nom_complet }}{% endif %}</span>
+        <span class="sous bloc-texte">N° {{ a.numero_acte }} · établi le {{ a.date_etablissement|date_fr }}</span>
+      </span>
     </div>
-  </div>
-  <div class="row2">
-    <a class="btn" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ icon('eye', 18) }} Voir</a>
-    <a class="btn btn-primary" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}">{{ icon('download', 18) }} PDF</a>
-  </div>
-</div>
-{% else %}
-<div class="card plat muted">Aucun acte disponible pour le moment. Un acte apparaît ici lorsque l'administration a validé votre dossier et l'a rendu disponible.</div>
+    <div class="puces">
+      {{ badge('ACTE_DISPONIBLE', 'Disponible') }}
+      {% if a.type == 'mariage' %}{{ badge(a.mariage.etat) }}{% endif %}
+      {% if a.type == 'naissance' and a.personne.est_decede %}{{ badge('INFO', 'Décédé(e)') }}{% endif %}
+    </div>
+    <div class="actions">
+      <a class="btn secondaire compact" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ i('oeil') }}Voir</a>
+      <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}">{{ i('telecharger') }}PDF</a>
+    </div>
+  </article>
 {% endfor %}
 </div>
-<div class="note">{{ icon('lock') }}<span>Seuls les actes qui vous concernent et ceux de vos enfants sont visibles ici.</span></div>
+{% else %}
+<section class="carte">{{ vide('actes', 'Aucun acte disponible pour le moment', "Un acte apparaît ici lorsque l'administration a validé votre dossier et l'a rendu disponible.") }}</section>
+{% endif %}
+<div class="encadre petit bloc-espace-haut">{{ i('cadenas') }} Seuls les actes qui vous concernent et ceux de vos enfants sont visibles ici.</div>
 {% endblock %}

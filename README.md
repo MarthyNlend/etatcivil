@@ -24,13 +24,26 @@ données de démonstration. Pour repartir de zéro : `python reinitialiser.py`.
 
 Aucune ressource externe n'est chargée (polices, icônes, scripts) : la démonstration fonctionne **hors connexion**.
 
-## Interface citoyen : téléphone et ordinateur
+## Interface : téléphone, tablette et ordinateur
 
-- **Téléphone et tablette** (moins de 960 px) : écran de type application, barre de navigation en bas.
-- **Ordinateur** (960 px et plus) : barre latérale (accueil, demandes, rendez-vous, actes, profil, situation
-  matrimoniale, nouvelles demandes), contenu en deux colonnes (accueil, suivi d'une demande, rendez-vous, profil,
-  situation matrimoniale), actes présentés en cartes, assistants de demande dans une carte centrée.
-- Pour essayer : ouvrir l'application dans le navigateur et réduire ou agrandir la fenêtre.
+L'interface reprend le design system « Clean Lavender » de la version Django et les maquettes Claude Design
+(écrans 01 à 20) : police Plus Jakarta Sans servie localement, planche d'icônes SVG, mêmes composants
+(cartes, badges de statut, formulaires en étapes, modales, notifications flottantes). Conception d'abord pour
+le téléphone, avec deux points de rupture communs :
+
+| Largeur | Citoyen | Agent et super administrateur |
+|---|---|---|
+| moins de 600 px | barre de navigation en bas, une colonne, tableaux présentés en cartes | menu repliable, tableaux en cartes, planning jour par jour |
+| 600 à 839 px | grilles à deux colonnes dans les formulaires | idem |
+| 840 px et plus | menu latéral fixe, contenu en deux colonnes, étapes listées à gauche des formulaires | menu latéral fixe, liste et détail côte à côte |
+
+Aucune grille n'est définie par un attribut `style` (un style en ligne l'emporterait sur les requêtes média) :
+un test le vérifie. Pour essayer : ouvrir l'application et réduire ou agrandir la fenêtre.
+
+Écrans ajoutés lors de la transposition : choix du type de demande (`/demandes/nouvelle`, maquette 05),
+dépôt d'un justificatif en étapes (`/justificatifs`), centre de notifications (`/notifications`, maquette 03,
+commun aux trois rôles), fiche des permissions d'un agent (`/admin/agents/<id>/permissions`, maquette 19),
+liste et détail des demandes de l'agent (`/agent/demandes?sel=<id>`, maquettes 14 et 14T).
 
 ## Comment une personne consulte son propre acte
 
@@ -130,8 +143,8 @@ de façon atomique ; deux dépôts simultanés ne peuvent pas recevoir la même 
 ## Structure
 
 ```
-app/            models.py · services.py · security.py · pdf.py · seed.py · views/ · templates/ · static/
-tests/          74 tests automatisés (règles de gestion RG1 à RG12, accès, sécurité, format des actes, schéma)
+app/            models.py · services.py · security.py · navigation.py · pdf.py · seed.py · views/ · templates/ · static/
+tests/          93 tests automatisés (règles RG1 à RG12, accès, sécurité, actes, schéma, interface, notifications)
 exemples/       justificatifs PDF d'exemple pour la démonstration
 run.py          lancement          reinitialiser.py   remise à zéro de la base de démonstration
 ```

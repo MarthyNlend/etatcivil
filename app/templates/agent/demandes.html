@@ -1,32 +1,64 @@
-{% extends "staff_layout.html" %}
-{% from "partials/macros.html" import icon, chip, pagination %}
-{% set section = 'demandes' %}
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, pagination, vide %}
 {% block titre %}Demandes{% endblock %}
 {% block contenu %}
-<div class="contenu-tete">
-  <h1>Demandes</h1>
-  <form class="recherche" method="get">
-    <input class="input" name="q" value="{{ q }}" placeholder="Référence (ex. NAI-2026-000201)" size="32" aria-label="Rechercher par référence">
+<div class="entete-page">
+  <div><h1>Demandes</h1><p class="muted sans-marge">{{ total }} demande(s)</p></div>
+  <form class="recherche" method="get" role="search">
+    {{ i('recherche') }}
+    <label class="lien-evitement" for="q">Rechercher par référence</label>
+    <input id="q" name="q" value="{{ q }}" placeholder="Référence (ex. NAI-2026-000201)" autocapitalize="characters">
     {% if statut %}<input type="hidden" name="statut" value="{{ statut }}">{% endif %}
     {% if type_demande %}<input type="hidden" name="type" value="{{ type_demande }}">{% endif %}
-    <button class="btn btn-primary btn-sm" type="submit">{{ icon('search', 18) }} Rechercher</button>
   </form>
 </div>
-<div class="filtres">
-  <a class="{{ 'actif' if not statut }}" href="{{ url_for('agent.demandes', q=q, type=type_demande) }}">Tous</a>
-  {% for s in StatutDemande %}<a class="{{ 'actif' if statut == s.name }}" href="{{ url_for('agent.demandes', q=q, type=type_demande, statut=s.name) }}">{{ s.value }} · {{ compte[s] }}</a>{% endfor %}
-</div>
-<div class="filtres">
-  <a class="{{ 'actif' if not type_demande }}" href="{{ url_for('agent.demandes', q=q, statut=statut) }}">Tous les types</a>
-  <a class="{{ 'actif' if type_demande == 'naissance' }}" href="{{ url_for('agent.demandes', q=q, statut=statut, type='naissance') }}">Naissance</a>
-  <a class="{{ 'actif' if type_demande == 'mariage' }}" href="{{ url_for('agent.demandes', q=q, statut=statut, type='mariage') }}">Mariage</a>
-</div>
-<div class="card"><div class="table-wrap"><table class="tab">
-  <thead><tr><th>Référence</th><th>Concerne</th><th>Type</th><th>Demandeur</th><th>Déposée le</th><th>Statut</th></tr></thead>
-  {% for d in demandes %}
-  <tr><td><a href="{{ url_for('agent.demande', demande_id=d.id) }}"><b>{{ d.reference }}</b></a></td><td>{{ d.intitule }}</td><td>{{ d.libelle_type }}</td><td>{{ d.citoyen.nom_complet }}</td><td>{{ d.date_depot|date_fr }}</td><td>{{ chip(d.statut.value, d.classe_statut) }}</td></tr>
-  {% else %}<tr><td colspan="6" class="muted">Aucune demande ne correspond à la recherche.</td></tr>{% endfor %}
-</table></div>
-{{ pagination('agent.demandes', page, total, pour_page, q=q, statut=statut, type=type_demande) }}
+<nav class="filtres" aria-label="Filtrer par statut">
+  <a href="{{ url_for('agent.demandes', q=q or None, type=type_demande or None) }}"{% if not statut %} aria-current="true"{% endif %}>Tous</a>
+  {% for s in StatutDemande %}<a href="{{ url_for('agent.demandes', q=q or None, type=type_demande or None, statut=s.name) }}"{% if statut == s.name %} aria-current="true"{% endif %}>{{ s.value }} · {{ compte[s] }}</a>{% endfor %}
+</nav>
+<nav class="filtres" aria-label="Filtrer par type">
+  <a href="{{ url_for('agent.demandes', q=q or None, statut=statut or None) }}"{% if not type_demande %} aria-current="true"{% endif %}>Tous les types</a>
+  <a href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type='naissance') }}"{% if type_demande == 'naissance' %} aria-current="true"{% endif %}>Naissance</a>
+  <a href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type='mariage') }}"{% if type_demande == 'mariage' %} aria-current="true"{% endif %}>Mariage</a>
+</nav>
+<div class="liste-detail{% if sel %} avec-detail{% endif %}">
+  <div class="colonne-liste">
+    {% if demandes %}
+    <div class="cadre-tableau">
+    <table class="tableau">
+      <thead><tr><th scope="col">Référence</th><th scope="col">Concerne</th><th scope="col" class="col-secondaire">Demandeur</th><th scope="col" class="col-secondaire">Déposée le</th><th scope="col">Statut</th></tr></thead>
+      <tbody>
+      {% for d in demandes %}
+      <tr{% if sel and sel.id == d.id %} aria-selected="true"{% endif %}>
+        <td data-label="Référence"><a class="lien-ligne" href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None, page=page if page > 1 else None, sel=d.id) }}">{{ d.reference }}</a></td>
+        <td data-label="Concerne">{{ d.libelle_type }} · {{ d.intitule }}</td>
+        <td data-label="Demandeur" class="col-secondaire">{{ d.citoyen.nom_complet }}</td>
+        <td data-label="Déposée le" class="col-secondaire">{{ d.date_depot|date_fr }}</td>
+        <td data-label="Statut">{{ badge(d.statut) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="carte">{{ vide('recherche', 'Aucune demande ne correspond à la recherche') }}</div>
+    {% endif %}
+    {{ pagination('agent.demandes', page, total, pour_page, q=q or None, statut=statut or None, type=type_demande or None) }}
+  </div>
+  {% if sel %}
+  <aside class="panneau-detail" aria-labelledby="t-sel">
+    <a class="btn discret compact retour-lien masque-bureau" href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None) }}">{{ i('retour') }}Retour à la liste</a>
+    <div class="entete-page sans-marge-bas">
+      <div><h2 id="t-sel" class="sans-marge">{{ sel.reference }}</h2><p class="petit muted sans-marge">{{ sel.libelle_type }} · {{ sel.intitule }}</p></div>
+      {{ badge(sel.statut) }}
+    </div>
+    <div class="pile">
+      {% set d = sel %}
+      {% set retour = url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None, sel=sel.id) %}
+      {% include "agent/_dossier.html" %}
+      <a class="btn secondaire bloc" href="{{ url_for('agent.demande', demande_id=sel.id) }}">Ouvrir la page du dossier</a>
+    </div>
+  </aside>
+  {% endif %}
 </div>
 {% endblock %}

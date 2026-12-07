@@ -1,0 +1,38 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, csrf, vide %}
+{% block titre %}Notifications{% endblock %}
+{% block contenu %}
+<div class="entete-page">
+  <div><h1>Notifications</h1><p class="muted sans-marge">{{ non_lues }} non lue(s)</p></div>
+  {% if non_lues %}
+  <form method="post" action="{{ url_for('notifications.tout_lire') }}">{{ csrf() }}
+    <button class="btn secondaire compact" type="submit">{{ i('ok') }}Tout marquer comme lu</button></form>
+  {% endif %}
+</div>
+<nav class="filtres" aria-label="Filtrer les notifications">
+  <a href="{{ url_for('notifications.centre') }}"{% if filtre == 'toutes' %} aria-current="true"{% endif %}>Toutes</a>
+  <a href="{{ url_for('notifications.centre', filtre='non-lues') }}"{% if filtre == 'non-lues' %} aria-current="true"{% endif %}>Non lues</a>
+</nav>
+<section class="carte">
+{% if notes %}
+  <ul class="liste">
+  {% for n in notes %}
+    <li class="ligne ligne-haut notif{% if not n.lue %} non-lue{% endif %}">
+      <span class="notif-ic {{ n.niveau }}">{{ i({'SUCCES': 'ok', 'ERREUR': 'alerte', 'ALERTE': 'alerte'}.get(n.niveau, 'info')) }}</span>
+      <span class="corps">
+        <span class="titre">{{ n.titre }}{% if not n.lue %} <span class="point-non-lu" aria-label="non lue"></span>{% endif %}</span>
+        <span class="sous bloc-texte">{{ n.message }}</span>
+        <span class="sous bloc-texte">{{ n.date|datetime_fr }}</span>
+      </span>
+      {% if n.lien or not n.lue %}
+      <form method="post" action="{{ url_for('notifications.lire', notification_id=n.id) }}">{{ csrf() }}
+        <button class="btn discret compact" type="submit">{{ 'Voir' if n.lien else 'Marquer comme lue' }}</button></form>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+{% else %}
+  {{ vide('cloche', 'Aucune notification', "Vous serez prévenu ici à chaque étape du traitement de vos dossiers.") }}
+{% endif %}
+</section>
+{% endblock %}
