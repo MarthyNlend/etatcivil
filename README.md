@@ -55,8 +55,10 @@ Aucune ressource externe n'est chargée (polices, icônes, scripts) : la démons
   épouse, mariage), **mentions marginales** (par exemple « Dissous par divorce le … »), lieu et date, officier d'état
   civil, filigrane « Copie numérique » et **QR code de vérification**.
 - **Aperçu à l'écran** (bouton *Voir*) : même présentation que le PDF, avec boutons *Imprimer* et *Télécharger le PDF*.
-- **Vérification d'authenticité** : le QR code ouvre `/verification/<numéro>`, une page publique qui confirme
-  l'existence de l'acte (numéro, type, date) **sans afficher aucune donnée personnelle**. Pour que le QR code
+- **Vérification d'authenticité** : le QR code ouvre `/verification/<numéro>/<jeton>`, une page publique qui
+  confirme l'existence de l'acte (numéro, type, date) **sans afficher aucune donnée personnelle**. Le jeton,
+  aléatoire et propre à chaque acte, est imprimé sous le QR code : les numéros d'actes étant séquentiels, le
+  numéro seul ne suffit pas (il permettrait d'énumérer les actes existants). Pour que le QR code
   fonctionne sur un autre appareil, définir `BASE_URL` (par exemple `BASE_URL=http://192.168.1.20:5000`).
 
 ## Comptes de démonstration
@@ -97,7 +99,8 @@ Le mot de passe n'est affiché qu'une seule fois ; l'envoi par e-mail est simul�
     le *journal des agents* et *mes actions* (lecture seule, RG12).
 11. **RG3** : un citoyen qui essaie d'ouvrir l'acte d'un autre (adresse `/actes/<n°>`) reçoit « Accès refusé ».
 12. **Rattachement d'un adulte à son acte** : créer le compte de Sandrine NKOU, puis la confirmation par un agent (voir ci-dessus).
-13. **Format des actes** : *Mes actes* › *Voir* (aperçu), *PDF*, puis scanner le QR code ou ouvrir `/verification/AM-2018-001207`.
+13. **Format des actes** : *Mes actes* › *Voir* (aperçu), *PDF*, puis scanner le QR code ou suivre le lien
+    « Vérifier l'authenticité » de l'aperçu (`/verification/<numéro>/<jeton>`).
 
 ## Correspondance avec le cahier des charges et la modélisation
 
@@ -116,11 +119,19 @@ Le mot de passe n'est affiché qu'une seule fois ; l'envoi par e-mail est simul�
 Le journal (RG12) est protégé à **deux niveaux** : l'ORM refuse toute modification ou suppression, et des
 déclencheurs SQLite l'interdisent au niveau de la base.
 
+**Évolution du schéma** (`app/schema.py`) : à chaque démarrage, les tables manquantes sont créées, les étapes
+de mise à niveau non encore appliquées sont exécutées (table `schema_version`) et les déclencheurs RG12 sont
+vérifiés. Une base créée par une version antérieure est donc mise à jour sans perte de données. Toute
+évolution du modèle doit ajouter une étape à `ETAPES`, sans modifier les précédentes.
+
+**Numérotation** (RG2) : références et numéros d'actes sont réservés par un compteur (`Compteur`) incrémenté
+de façon atomique ; deux dépôts simultanés ne peuvent pas recevoir la même référence.
+
 ## Structure
 
 ```
 app/            models.py · services.py · security.py · pdf.py · seed.py · views/ · templates/ · static/
-tests/          52 tests automatisés (règles de gestion RG1 à RG12, accès, sécurité, format des actes)
+tests/          74 tests automatisés (règles de gestion RG1 à RG12, accès, sécurité, format des actes, schéma)
 exemples/       justificatifs PDF d'exemple pour la démonstration
 run.py          lancement          reinitialiser.py   remise à zéro de la base de démonstration
 ```
@@ -146,5 +157,17 @@ l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse e
   d'avancement V2 ; les maquettes Figma montraient aussi un enregistrement direct au guichet par l'agent.
 - Le statut `RDV_PRIS` est affiché « Formalités à faire », comme dans les maquettes.
 - Les deux futurs époux sont un homme et une femme (RG5 à RG7 raisonnent en époux / épouse).
+- Le citoyen qui dépose une demande de mariage doit être **l'un des deux futurs époux** ; ce contrôle précède
+  celui de la situation matrimoniale, qu'un tiers ne peut donc pas sonder. Les motifs de refus ne citent pas
+  le numéro du mariage en cours.
+- **Âge minimal** : 18 ans pour créer un compte et pour chacun des futurs époux à la date de célébration
+  (à vérifier avec le Code civil camerounais). Un mariage n'est validé qu'à partir de sa date de célébration.
+- **RG5** : un homme dont un mariage en cours relève de la **monogamie** ne peut contracter aucun nouveau
+  mariage, même sous le régime de la polygamie, tant que ce mariage n'est pas dissous.
+- **RG9** : un justificatif de décès validé dissout **tous** les mariages en cours du défunt (et pas seulement
+  celui du déposant) ; les PDF archivés des actes concernés sont régénérés avec la mention marginale.
+- La date du décès ou du jugement ne peut pas précéder la célébration du mariage.
+- Le téléchargement d'un acte produit le PDF en mémoire à partir des données à jour : une consultation
+  n'écrit rien sur le serveur.
 - Les notifications (cloche des maquettes) ne figurent pas dans le diagramme de classes : elles ne sont pas implémentées.
 - La base SQLite convient à la démonstration ; pour une mise en production, passer à PostgreSQL et à un serveur WSGI.

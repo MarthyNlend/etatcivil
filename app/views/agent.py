@@ -11,7 +11,7 @@ from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMa
                       Rattachement, RendezVous, StatutDemande, StatutJustificatif, StatutRattachement,
                       StatutRdv)
 from ..security import role_requis, utilisateur_courant
-from ..services import (ErreurMetier, journaliser, ouvrir_creneaux, rejeter_demande,
+from ..services import (ErreurMetier, ecrire_pdf, journaliser, ouvrir_creneaux, rejeter_demande,
                         rendre_disponible, valider_dossier, verifier_formalites)
 from ..utils import parse_date, parse_heure, texte
 
@@ -239,9 +239,12 @@ def justificatif_traiter(justificatif_id):
         if decision == "valider":
             if not request.form.get("original_verifie"):
                 raise ErreurMetier("Cochez la case pour confirmer la vérification du document.")
-            j.valider(agent)
+            dissous = j.valider(agent)
+            for m in dissous:
+                if m.acte is not None:
+                    ecrire_pdf(m.acte)          # archive mise à jour : mention marginale de dissolution
             journaliser(agent, "JUSTIFICATIF_VALIDE",
-                        f"{j.type.name} · mariage {j.mariage.numero} → {j.mariage.etat.value}")
+                        f"{j.type.name} · mariage(s) {', '.join(m.numero for m in dissous)} → {j.mariage.etat.value}")
             message = "Justificatif validé : le mariage est dissous et les conjoints sont libérés du blocage."
         elif decision == "rejeter":
             j.rejeter(agent, request.form.get("motif", ""))

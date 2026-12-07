@@ -11,11 +11,11 @@ from ..extensions import db
 from ..models import (Acte, ActeMariage, ActeNaissance, Citoyen, Creneau, Demande,
                       DemandeMariage, DemandeNaissance, Justificatif, Mariage, Personne,
                       RegimeMatrimonial, RendezVous, Sexe, StatutDemande, StatutJustificatif,
-                      StatutRdv, TypeJustificatif)
+                      StatutRdv, TypeJustificatif, AGE_MINIMAL)
 from ..security import role_requis, utilisateur_courant
 from ..services import (annuler_rendez_vous, enregistrer_fichier, generer_reference_demande,
                         obtenir_ou_creer_personne, prendre_rendez_vous)
-from ..services import ecrire_pdf
+from ..pdf import generer_pdf_acte
 from ..utils import (CENTRE_PAR_DEFAUT, CENTRES, ErreurMetier, cni_valide, nettoyer_cni,
                      parse_date, parse_heure, texte)
 
@@ -277,6 +277,10 @@ def _creer_demande_mariage(u, form):
     epouse = _epoux_depuis_form(form, "epouse", Sexe.FEMININ, "de la future épouse")
     if epoux.id is not None and epoux.id == epouse.id:
         raise ErreurMetier("Les deux futurs époux doivent être deux personnes différentes.")
+    # Contrôlé avant la situation matrimoniale : un tiers ne peut pas sonder celle d'autrui.
+    if u.personne_id not in (epoux.id, epouse.id):
+        raise ErreurMetier("Vous devez être l'un des deux futurs époux pour déposer une demande de mariage. "
+                           "Vérifiez votre numéro de CNI.")
     regime_code = form.get("regime", "")
     if regime_code not in RegimeMatrimonial.__members__:
         raise ErreurMetier("Choisissez le régime matrimonial.")
@@ -287,6 +291,10 @@ def _creer_demande_mariage(u, form):
     centre = form.get("centre", CENTRE_PAR_DEFAUT)
     if centre not in CENTRES:
         raise ErreurMetier("Centre d'état civil invalide.")
+    for personne in (epoux, epouse):
+        if personne.age_au(date_c) < AGE_MINIMAL:
+            raise ErreurMetier(f"{personne.nom_complet} n'aura pas {AGE_MINIMAL} ans à la date de célébration : "
+                               f"chaque futur époux doit avoir au moins {AGE_MINIMAL} ans.")
 
     # Contrôle automatique de la situation matrimoniale avant l'enregistrement (RG5 à RG8)
     for personne in (epoux, epouse):
@@ -436,8 +444,9 @@ def acte_voir(acte_id):
 @role_requis(Citoyen)
 def acte_pdf(acte_id):
     acte = _acte_autorise(acte_id)
-    contenu = ecrire_pdf(acte)       # régénéré : reflète les mentions à jour
-    db.session.commit()
+    # Produit en mémoire à partir des données à jour (mentions marginales) : une consultation
+    # n'écrit ni fichier ni donnée. L'archive est mise à jour par les actions des agents.
+    contenu = generer_pdf_acte(acte)
     return Response(contenu, mimetype="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{acte.numero_acte}.pdf"'})
 
@@ -488,6 +497,9 @@ def _deposer_justificatif(u, form, fichier):
     date_e = parse_date(form.get("date_evenement"))
     if date_e is None or date_e > date.today():
         raise ErreurMetier("Indiquez la date du décès ou du jugement (pas de date future).")
+    if date_e < mariage.date_celebration:
+        raise ErreurMetier("La date du décès ou du jugement ne peut pas être antérieure à la célébration "
+                           f"du mariage ({mariage.date_celebration:%d/%m/%Y}).")
     if Justificatif.query.filter_by(mariage_id=mariage.id, statut=StatutJustificatif.EN_ATTENTE).first():
         raise ErreurMetier("Un justificatif est déjà en attente de traitement pour ce mariage.")
     nom_stockage, nom_original = enregistrer_fichier(fichier)

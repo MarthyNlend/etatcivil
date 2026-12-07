@@ -71,7 +71,7 @@
   <div class="mentions {{ 'actives' if mentions }}">{% if mentions %}{% for t in mentions %}• {{ t }}<br>{% endfor %}{% else %}Aucune mention marginale.{% endif %}</div>
 
   <div class="feuille-pied">
-    <div class="small muted"><b>Vérifier l'authenticité</b><br>Adresse : <a href="{{ url_for('auth.verification', numero=acte.numero_acte) }}">/verification/{{ acte.numero_acte }}</a></div>
+    <div class="small muted"><b>Vérifier l'authenticité</b><br>Adresse : <a href="{{ url_for('auth.verification', numero=acte.numero_acte, jeton=acte.jeton_verification) }}">/verification/{{ acte.numero_acte }}/{{ acte.jeton_verification }}</a></div>
     <div class="signature">
       <div>Fait à {{ centre.replace("Centre d'état civil de ", '') }}, le {{ acte.date_etablissement|date_fr }}</div>
       <div style="font-weight:800;margin-top:8px">L'Officier d'état civil</div>

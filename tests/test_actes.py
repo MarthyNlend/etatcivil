@@ -79,13 +79,14 @@ class TestActes(unittest.TestCase):
 
     def test_verification_publique(self):
         c = self.app.test_client()
-        r = c.get("/verification/AN-2026-000184")
+        acte = self.acte("AN-2026-000184")
+        r = c.get(f"/verification/{acte.numero_acte}/{acte.jeton_verification}")
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
         self.assertIn("Acte authentique", html)
         self.assertNotIn("EKWALLA", html)               # aucune donnée personnelle
         self.assertNotIn("Léa", html)
-        self.assertEqual(c.get("/verification/AN-9999-000000").status_code, 404)
+        self.assertEqual(c.get(f"/verification/AN-9999-000000/{acte.jeton_verification}").status_code, 404)
 
     def test_acte_non_disponible_non_verifiable(self):
         acte = Acte.query.filter_by(disponible=False).first()
@@ -95,7 +96,8 @@ class TestActes(unittest.TestCase):
             d = Demande.query.filter_by(statut=StatutDemande.VALIDEE).one()
             acte = d.acte
         self.assertFalse(acte.disponible)
-        self.assertEqual(self.app.test_client().get(f"/verification/{acte.numero_acte}").status_code, 404)
+        self.assertEqual(self.app.test_client().get(
+            f"/verification/{acte.numero_acte}/{acte.jeton_verification}").status_code, 404)
 
 
 if __name__ == "__main__":

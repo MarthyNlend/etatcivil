@@ -37,9 +37,14 @@ def _p(texte, style):
     return Paragraph(escape(str(texte)), style)
 
 
-def url_verification(numero):
+def chemin_verification(acte):
+    """Chemin de la page publique de vérification : numéro et jeton aléatoire de l'acte."""
+    return f"/verification/{acte.numero_acte}/{acte.jeton_verification}"
+
+
+def url_verification(acte):
     base = current_app.config.get("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
-    return f"{base}/verification/{numero}"
+    return base + chemin_verification(acte)
 
 
 # ----------------------------------------------------------------------------
@@ -151,7 +156,7 @@ def _mentions(c, y, mentions):
 def _signature_et_qr(c, y, acte, lieu, agent):
     y -= 26
     taille = 78
-    widget = QrCodeWidget(url_verification(acte.numero_acte))
+    widget = QrCodeWidget(url_verification(acte))
     x1, y1, x2, y2 = widget.getBounds()
     dessin = Drawing(taille, taille, transform=[taille / (x2 - x1), 0, 0, taille / (y2 - y1), 0, 0])
     dessin.add(widget)
@@ -165,9 +170,10 @@ def _signature_et_qr(c, y, acte, lieu, agent):
     c.setFont("Helvetica", 7.5)
     c.drawString(MARGE + taille + 22, y - 24, "Scannez le code ou ouvrez :")
     c.setFont("Helvetica", 6.5)
-    base, chemin = url_verification(acte.numero_acte).rsplit("/verification/", 1)
+    base = current_app.config.get("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
     c.drawString(MARGE + taille + 22, y - 35, base)
-    c.drawString(MARGE + taille + 22, y - 44, f"/verification/{chemin}")
+    c.drawString(MARGE + taille + 22, y - 44, f"/verification/{acte.numero_acte}/")
+    c.drawString(MARGE + taille + 22, y - 53, acte.jeton_verification)
     xd = LARGEUR - MARGE - 190
     c.setFillColor(ENCRE)
     c.setFont("Helvetica", 9.5)

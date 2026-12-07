@@ -8,7 +8,7 @@ from sqlalchemy import func
 
 from .extensions import db
 from .models import (
-    ActeMariage, ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMariage,
+    ActeMariage, ActeNaissance, AgentEtatCivil, Compteur, Creneau, Demande, DemandeMariage,
     DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent, EtatMariage, Mariage,
     Personne, RendezVous, Sexe, StatutDemande, StatutRdv,
 )
@@ -19,10 +19,20 @@ from .utils import ErreurMetier, meme_nom
 # Références et numéros
 # ----------------------------------------------------------------------------
 def _suivant(colonne, prefixe, annee):
-    motif = f"{prefixe}-{annee}-"
-    dernier = db.session.query(func.max(colonne)).filter(colonne.like(motif + "%")).scalar()
-    n = int(dernier.rsplit("-", 1)[1]) + 1 if dernier else 1
-    return f"{motif}{n:06d}"
+    """Réserve le numéro suivant de façon atomique.
+
+    L'incrément est un UPDATE unique : le verrou d'écriture de la base est pris jusqu'à la fin de la
+    transaction, si bien que deux dépôts simultanés ne peuvent pas obtenir le même numéro. Le compteur
+    est initialisé, à sa première utilisation, avec le plus grand numéro déjà présent."""
+    cle = f"{prefixe}-{annee}"
+    motif = cle + "-"
+    maj = db.update(Compteur).where(Compteur.cle == cle).values(valeur=Compteur.valeur + 1)
+    if db.session.execute(maj).rowcount == 0:
+        dernier = db.session.query(func.max(colonne)).filter(colonne.like(motif + "%")).scalar()
+        db.session.add(Compteur(cle=cle, valeur=(int(dernier.rsplit("-", 1)[1]) if dernier else 0) + 1))
+        db.session.flush()
+    valeur = db.session.execute(db.select(Compteur.valeur).where(Compteur.cle == cle)).scalar_one()
+    return f"{motif}{valeur:06d}"
 
 
 def generer_reference_demande(type_demande, annee=None):
@@ -107,6 +117,9 @@ def valider_dossier(demande, agent):
                              demande=demande)
         db.session.add(acte)
     else:
+        if demande.date_celebration and demande.date_celebration > date.today():
+            raise ErreurMetier("Le mariage ne peut être validé qu'à partir de sa date de célébration "
+                               f"({demande.date_celebration:%d/%m/%Y}).")
         # nouvelle vérification au moment de la validation (protège contre deux demandes simultanées)
         refus = demande.verifier_situation_epoux()
         if refus:

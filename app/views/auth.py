@@ -1,4 +1,5 @@
 """Connexion, déconnexion et création de compte citoyen (BF1)."""
+import hmac
 import re
 import secrets
 from datetime import date
@@ -7,7 +8,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template, req
                    url_for)
 
 from ..extensions import db
-from ..models import Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur
+from ..models import AGE_MINIMAL, Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur
 from ..security import page_accueil_pour, utilisateur_courant
 from ..services import envoyer_email_simule
 from ..utils import cni_valide, meme_nom, nettoyer_cni, parse_date, texte
@@ -48,7 +49,7 @@ def connexion():
             session.clear()
             session["uid"] = candidat.id
             suivant = request.args.get("suivant", "")
-            if suivant.startswith("/") and not suivant.startswith("//"):
+            if chemin_interne(suivant):
                 return redirect(suivant)
             return redirect(page_accueil_pour(candidat))
     return render_template("auth/connexion.html", identifiant=identifiant, comptes_demo=COMPTES_DEMO)
@@ -59,6 +60,13 @@ def deconnexion():
     session.clear()
     flash("Vous êtes déconnecté.", "info")
     return redirect(url_for("auth.connexion"))
+
+
+def chemin_interne(cible):
+    """Vrai pour un chemin local (« /actes ») ; faux pour toute adresse qu'un navigateur pourrait
+    interpréter comme un autre site (« //site », « /\\site », caractères de contrôle)."""
+    return (cible.startswith("/") and not cible.startswith("//") and "\\" not in cible
+            and not any(ord(c) < 32 for c in cible))
 
 
 def _generer_login_citoyen():
@@ -109,6 +117,9 @@ def _lire_inscription(form):
     naissance = parse_date(donnees["date_naissance"])
     if naissance is None or naissance > date.today():
         erreurs["date_naissance"] = "Indiquez une date de naissance valide."
+    elif Personne(date_naissance=naissance).age_au(date.today()) < AGE_MINIMAL:
+        erreurs["date_naissance"] = (f"Il faut avoir au moins {AGE_MINIMAL} ans pour créer un compte. "
+                                     "L'acte d'un enfant mineur se consulte depuis le compte de ses parents.")
     if not donnees["lieu_naissance"]:
         erreurs["lieu_naissance"] = "Indiquez votre lieu de naissance."
     if not cni_valide(donnees["cni"]):
@@ -168,10 +179,18 @@ def inscription():
     return render_template("auth/inscription.html", form=donnees, erreurs=erreurs, etape=etape)
 
 
-@bp.route("/verification/<numero>")
-def verification(numero):
+@bp.route("/verification/<numero>", defaults={"jeton": None})
+@bp.route("/verification/<numero>/<jeton>")
+def verification(numero, jeton):
     """Vérification publique de l'authenticité d'un acte (QR code du PDF).
 
-    Aucune donnée personnelle n'est affichée : seulement le numéro, le type et la date d'établissement."""
-    acte = Acte.query.filter_by(numero_acte=texte(numero, 30), disponible=True).first()
-    return render_template("auth/verification.html", acte=acte, numero=texte(numero, 30)), (200 if acte else 404)
+    Le numéro d'acte est séquentiel : seul, il permettrait d'énumérer les actes existants. La page
+    exige donc aussi le jeton aléatoire imprimé dans le QR code. Aucune donnée personnelle n'est
+    affichée : seulement le numéro, le type et la date d'établissement."""
+    numero = texte(numero, 30)
+    acte = None
+    if jeton:
+        candidat = Acte.query.filter_by(numero_acte=numero, disponible=True).first()
+        if candidat is not None and hmac.compare_digest(candidat.jeton_verification, texte(jeton, 32)):
+            acte = candidat
+    return render_template("auth/verification.html", acte=acte, numero=numero), (200 if acte else 404)

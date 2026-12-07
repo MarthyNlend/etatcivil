@@ -11,7 +11,7 @@ import string
 from datetime import date, datetime
 
 from flask import current_app
-from sqlalchemy import DDL, event, or_
+from sqlalchemy import event, or_
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
@@ -100,6 +100,12 @@ STATUT_CLASSE = {
 
 PERMISSION_VALIDER_JUSTIFICATIF = "VALIDER_JUSTIFICATIF"
 MAX_MARIAGES_POLYGAMIE = 4
+AGE_MINIMAL = 18          # inscription et mariage
+
+
+def generer_jeton():
+    """Jeton de vérification d'un acte : 96 bits aléatoires, 16 caractères."""
+    return secrets.token_urlsafe(12)
 
 
 # ----------------------------------------------------------------------------
@@ -126,6 +132,11 @@ class Personne(db.Model):
     @property
     def nom_complet(self):
         return f"{self.prenoms} {self.nom}"
+
+    def age_au(self, jour):
+        """Âge révolu à la date indiquée."""
+        n = self.date_naissance
+        return jour.year - n.year - ((jour.month, jour.day) < (n.month, n.day))
 
     @property
     def enfants(self):
@@ -166,18 +177,23 @@ class Personne(db.Model):
         marche = ("Le mariage en cours doit d'abord être dissous : le conjoint survivant "
                   "dépose un justificatif de décès, ou l'un des conjoints un justificatif de "
                   "divorce (Profil › Situation matrimoniale), validé par un agent autorisé.")
+        # Le numéro du mariage en cours n'est pas cité : il concerne éventuellement un tiers.
         if self.sexe == Sexe.FEMININ:  # RG6
             if en_cours:
-                return False, (f"{self.nom_complet} a un mariage en cours (n° {en_cours[0].numero}). "
+                return False, (f"{self.nom_complet} a un mariage en cours. "
                                "Une femme ne peut pas déposer une nouvelle demande de mariage "
                                "tant que son mariage n'est pas dissous (RG6)."), marche
             return True, None, None
         if regime == RegimeMatrimonial.MONOGAMIE:  # RG5
             if en_cours:
-                return False, (f"{self.nom_complet} a un mariage en cours (n° {en_cours[0].numero}). "
+                return False, (f"{self.nom_complet} a un mariage en cours. "
                                "Avec le régime de la monogamie, une nouvelle demande de mariage "
                                "est impossible (RG5)."), marche
             return True, None, None
+        if any(m.regime == RegimeMatrimonial.MONOGAMIE for m in en_cours):  # RG5
+            return False, (f"{self.nom_complet} a un mariage en cours contracté sous le régime de la "
+                           "monogamie : aucun nouveau mariage n'est possible, même en polygamie, "
+                           "tant qu'il n'est pas dissous (RG5)."), marche
         # polygamie, RG7
         if len(en_cours) >= MAX_MARIAGES_POLYGAMIE:
             return False, (f"{self.nom_complet} compte déjà {len(en_cours)} mariages en cours : "
@@ -447,6 +463,8 @@ class Acte(db.Model):
     date_etablissement = db.Column(db.Date, nullable=False)
     chemin_pdf = db.Column(db.String(255))
     disponible = db.Column(db.Boolean, nullable=False, default=False)
+    # Jeton aléatoire encodé dans le QR code : le numéro seul (séquentiel) ne permet pas la vérification.
+    jeton_verification = db.Column(db.String(32), unique=True, nullable=False, default=generer_jeton)
     demande_id = db.Column(db.Integer, db.ForeignKey("demande.id"), unique=True)
     __mapper_args__ = {"polymorphic_on": type, "polymorphic_identity": "acte"}
 
@@ -597,12 +615,16 @@ class Justificatif(db.Model):
             defunt.est_decede = True
             if defunt.compte is not None:
                 defunt.compte.desactiver()                                      # RG9
-            mariage.dissoudre(EtatMariage.DISSOUS_DECES, self.date_evenement)   # RG9
+            dissous = defunt.mariages_en_cours()     # RG9 : tous les mariages en cours du défunt
+            for m in dissous:
+                m.dissoudre(EtatMariage.DISSOUS_DECES, self.date_evenement)
         else:
             mariage.dissoudre(EtatMariage.DISSOUS_DIVORCE, self.date_evenement)  # RG10
+            dissous = [mariage]
         self.statut = StatutJustificatif.VALIDE
         self.agent = agent
         self.date_traitement = datetime.now()
+        return dissous
 
     def rejeter(self, agent, motif):
         if not agent.a_permission(PERMISSION_VALIDER_JUSTIFICATIF):
@@ -706,11 +728,16 @@ def _journal_interdit_suppression(mapper, connection, target):
     raise PermissionError("RG12 : une entrée de journal ne peut pas être supprimée.")
 
 
-# Garde-fou supplémentaire au niveau de la base de données (SQLite)
-for _evt in ("UPDATE", "DELETE"):
-    event.listen(
-        EntreeJournal.__table__, "after_create",
-        DDL(f"CREATE TRIGGER IF NOT EXISTS journal_no_{_evt.lower()} BEFORE {_evt} ON entree_journal "
-            f"BEGIN SELECT RAISE(ABORT, 'RG12 : journal non modifiable'); END;"
-            ).execute_if(dialect="sqlite"),
-    )
+# Les déclencheurs SQLite qui doublent cette protection sont posés à chaque démarrage par
+# app/schema.py, y compris sur une base créée par une version antérieure.
+
+
+# ----------------------------------------------------------------------------
+# Classes techniques (hors diagramme)
+# ----------------------------------------------------------------------------
+class Compteur(db.Model):
+    """Dernière valeur attribuée par préfixe et par année (NAI-2026, AN-2026…) : numérotation atomique (RG2)."""
+
+    __tablename__ = "compteur"
+    cle = db.Column(db.String(20), primary_key=True)
+    valeur = db.Column(db.Integer, nullable=False)

@@ -34,8 +34,9 @@ def create_app(config=None):
 
     db.init_app(app)
     from . import models  # noqa: F401  (enregistre les tables)
+    from .schema import mettre_a_niveau
     with app.app_context():
-        db.create_all()
+        mettre_a_niveau()          # tables manquantes, évolutions du schéma, déclencheurs RG12
 
     app.before_request(verifier_csrf)
     app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES)
