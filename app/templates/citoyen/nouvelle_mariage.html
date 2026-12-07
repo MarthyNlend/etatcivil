@@ -3,6 +3,7 @@
 {% set sans_nav = True %}
 {% block titre %}Acte de mariage{% endblock %}
 {% block contenu %}
+<div class="form-centre">
 <div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.accueil') }}" aria-label="Fermer">{{ icon('x') }}</a><b>Acte de mariage</b><span style="width:46px"></span></div>
 <form method="post" data-stepper data-start="{{ etape }}" novalidate>
   {{ csrf() }}
@@ -54,4 +55,5 @@
     <button type="submit" class="btn btn-primary" data-envoyer>Enregistrer la demande</button>
   </div>
 </form>
+</div>
 {% endblock %}

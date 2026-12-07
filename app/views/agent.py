@@ -6,9 +6,10 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import (AgentEtatCivil, Creneau, Demande, DemandeMariage, DemandeNaissance,
+from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMariage, DemandeNaissance,
                       Justificatif, Mariage, Personne, PERMISSION_VALIDER_JUSTIFICATIF,
-                      RendezVous, StatutDemande, StatutJustificatif, StatutRdv)
+                      Rattachement, RendezVous, StatutDemande, StatutJustificatif, StatutRattachement,
+                      StatutRdv)
 from ..security import role_requis, utilisateur_courant
 from ..services import (ErreurMetier, journaliser, ouvrir_creneaux, rejeter_demande,
                         rendre_disponible, valider_dossier, verifier_formalites)
@@ -40,9 +41,10 @@ def tableau():
                 .order_by(Creneau.heure_debut).all())
     dernieres = Demande.query.order_by(Demande.date_depot.desc()).limit(6).all()
     en_attente = Justificatif.query.filter_by(statut=StatutJustificatif.EN_ATTENTE).count()
+    rattachements = Rattachement.query.filter_by(statut=StatutRattachement.EN_ATTENTE).count()
     return render_template("agent/tableau.html", compte=compte, rdv_jour=rdv_jour,
                            dernieres=dernieres, en_attente=en_attente, StatutDemande=StatutDemande,
-                           aujourdhui=date.today())
+                           aujourdhui=date.today(), rattachements=rattachements)
 
 
 # ----------------------------------------------------------------------------
@@ -264,3 +266,45 @@ def justificatif_fichier(justificatif_id):
     j = db.session.get(Justificatif, justificatif_id) or abort(404)
     return send_from_directory(current_app.config["UPLOAD_DIR"], j.nom_fichier,
                                download_name=j.nom_original, as_attachment=False)
+
+
+# ----------------------------------------------------------------------------
+# Rattachements : confirmation, au guichet, du lien entre un compte et un dossier existant
+# ----------------------------------------------------------------------------
+@bp.route("/rattachements")
+@role_requis(AgentEtatCivil)
+def rattachements():
+    en_attente = (Rattachement.query.filter_by(statut=StatutRattachement.EN_ATTENTE)
+                  .order_by(Rattachement.date_demande).all())
+    traites = (Rattachement.query.filter(Rattachement.statut != StatutRattachement.EN_ATTENTE)
+               .order_by(Rattachement.date_traitement.desc()).limit(20).all())
+    actes = {r.dossier_id: ActeNaissance.query.filter_by(personne_id=r.dossier_id).all()
+             for r in en_attente}
+    return render_template("agent/rattachements.html", en_attente=en_attente, traites=traites, actes=actes)
+
+
+@bp.route("/rattachements/<int:rattachement_id>/traiter", methods=["POST"])
+@role_requis(AgentEtatCivil)
+def rattachement_traiter(rattachement_id):
+    r = db.session.get(Rattachement, rattachement_id) or abort(404)
+    agent = _agent()
+    decision = request.form.get("decision")
+    try:
+        if decision == "valider":
+            if not request.form.get("cni_verifiee"):
+                raise ErreurMetier("Cochez la case pour confirmer la vérification de la CNI originale.")
+            r.valider(agent)
+            journaliser(agent, "RATTACHEMENT_VALIDE", f"{r.citoyen.login} ↔ dossier de {r.dossier.nom_complet}")
+            message = "Rattachement confirmé : le citoyen accède maintenant à son dossier et à ses actes."
+        elif decision == "rejeter":
+            r.rejeter(agent, request.form.get("motif", ""))
+            journaliser(agent, "RATTACHEMENT_REJETE", f"{r.citoyen.login} · {r.motif_rejet[:100]}")
+            message = "Rattachement refusé. Le motif sera visible par le citoyen."
+        else:
+            abort(400)
+        db.session.commit()
+        flash(message, "ok")
+    except (ErreurMetier, ValueError) as e:
+        db.session.rollback()
+        flash(str(e), "erreur")
+    return redirect(url_for("agent.rattachements"))

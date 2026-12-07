@@ -121,7 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* ---------- feuille modale ---------- */
   document.querySelectorAll("[data-ouvrir]").forEach((b) => {
-    b.addEventListener("click", () => document.querySelector(b.dataset.ouvrir).classList.add("ouvert"));
+    b.addEventListener("click", (e) => { e.preventDefault(); document.querySelector(b.dataset.ouvrir).classList.add("ouvert"); });
   });
   document.querySelectorAll(".sheet-fond").forEach((f) => {
     f.addEventListener("click", (e) => { if (e.target === f || e.target.closest("[data-fermer]")) f.classList.remove("ouvert"); });

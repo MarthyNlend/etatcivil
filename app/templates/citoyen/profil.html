@@ -1,6 +1,6 @@
 {% extends "citoyen/layout.html" %}
 {% from "partials/macros.html" import icon, chip, csrf %}
-{% set onglet = 'accueil' %}
+{% set onglet = 'profil' %}
 {% block titre %}Mon profil{% endblock %}
 {% block contenu %}
 {% set p = user.personne %}
@@ -9,9 +9,11 @@
   <span class="avatar grand">{{ user.initiales }}</span>
   <div><h1 style="margin:0">{{ p.nom_complet }}</h1><span class="muted">{{ user.login }}</span> {{ chip('Compte ' ~ user.statut.value|lower, user.classe_statut) }}</div>
 </div>
+<div class="cols">
+<div>
 <div class="muted small" style="font-weight:700;margin-bottom:6px">Identité civile</div>
 <div class="groupe">
-  <div class="kv"><span>N° de CNI</span><span>{{ p.numero_cni or '—' }}</span></div>
+  <div class="kv"><span>N° de CNI</span><span>{{ user.cni_affichee or '—' }}{% if user.rattachement_en_attente %} <span class="chip chip-warn">À confirmer</span>{% endif %}</span></div>
   <div class="kv"><span>Né(e) le</span><span>{{ p.date_naissance|date_fr }} à {{ p.lieu_naissance }}</span></div>
   <div class="kv"><span>Sexe</span><span>{{ p.sexe.value }}</span></div>
 </div>
@@ -21,9 +23,14 @@
   <div class="kv"><span>Téléphone</span><span>{{ user.telephone or '—' }}</span></div>
   <div class="kv"><span>E-mail</span><span>{{ user.email or '—' }}</span></div>
 </div>
-<div class="groupe">
-  <a class="lien-liste" href="{{ url_for('citoyen.situation') }}"><span>{{ icon('heart') }} Situation matrimoniale<br><span class="muted small">{{ p.situation_matrimoniale }}</span></span>{{ icon('chevron') }}</a>
 </div>
+<div>
+<div class="muted small" style="font-weight:700;margin-bottom:6px">Mon état civil</div>
+{% if not user.rattachement_en_attente %}<div class="groupe">
+  <a class="lien-liste" href="{{ url_for('citoyen.situation') }}"><span>{{ icon('heart') }} Situation matrimoniale<br><span class="muted small">{{ p.situation_matrimoniale }}</span></span>{{ icon('chevron') }}</a>
+</div>{% endif %}
 <form method="post" action="{{ url_for('auth.deconnexion') }}">{{ csrf() }}
   <button class="btn btn-danger btn-block" type="submit">{{ icon('logout') }} Se déconnecter</button></form>
+</div>
+</div>
 {% endblock %}

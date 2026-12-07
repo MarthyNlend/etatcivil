@@ -112,6 +112,11 @@ def seed():
     beatrice = personne("NJOYA", "Béatrice", F, date(1987, 9, 1), "Foumban", "113445577")
     pauline = personne("ESSOMBA", "Pauline", F, date(1993, 5, 19), "Douala", "114556677")
 
+    helene = personne("NKOU", "Hélène", F, date(1970, 5, 17), "Douala")
+    sandrine = personne("NKOU", "Sandrine", F, date(1998, 9, 9), "Douala", mere=helene)   # adulte sans compte ni CNI
+    db.session.add(ActeNaissance(numero_acte="AN-1998-002871", date_etablissement=date(1998, 9, 15),
+                                 personne=sandrine, disponible=True))
+
     c_marie = citoyen("CIT-48213", marie, "+237 6 77 12 34 56", "mc.ngobayiha@mail.cm")
     c_jp = citoyen("CIT-30571", jean_pierre, "+237 6 99 01 02 03", "jp.mbarga@mail.cm")
     c_chantal = citoyen("CIT-61004", chantal, "+237 6 55 44 33 22", "chantal.ebah@mail.cm")

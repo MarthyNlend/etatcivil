@@ -244,3 +244,86 @@ details.carte .corps{padding:0 16px 14px}
 .tuile .pastille{width:48px;height:48px;border-radius:14px;background:var(--violet-clair);color:var(--violet);display:flex;align-items:center;justify-content:center}
 .tuile b{display:block;font-size:1.1rem}
 .tuile .fl{margin-left:auto;color:var(--gris)}
+
+/* =====================================================================
+   Espace citoyen : adaptation ordinateur (barre latérale + colonnes)
+   ===================================================================== */
+.citoyen-shell{display:block}
+.lateral-citoyen{display:none}
+.cols{display:flex;flex-direction:column}
+.cols > .col-droite{order:-1}
+.lateral .section-nav{font-size:.75rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gris);margin:18px 12px 6px}
+.onglets{display:grid;grid-template-columns:1fr 1fr;background:#F1EFF8;border-radius:14px;padding:5px;gap:4px;margin-bottom:18px}
+.onglets a{text-align:center;padding:12px 8px;border-radius:10px;font-weight:700;color:var(--gris);text-decoration:none!important}
+.onglets a.actif{background:#fff;color:var(--encre);box-shadow:var(--ombre)}
+.carte-acte{display:flex;flex-direction:column;gap:14px}
+.carte-acte .corps{display:flex;gap:14px}
+.carte-acte .pastille-acte{width:52px;height:52px;border-radius:14px;background:var(--violet-clair);color:var(--violet);display:flex;align-items:center;justify-content:center;flex:none}
+.carte-acte .pastille-acte.mariage{background:#FFE9F0;color:#C2185B}
+.carte-acte .titre-acte{font-size:1.2rem;font-weight:800;line-height:1.25}
+.carte-acte .puces{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+
+/* feuille d'acte (aperçu du document) */
+.feuille{background:#fff;border:1px solid var(--bordure);border-radius:18px;box-shadow:var(--ombre);padding:26px 22px;position:relative;overflow:hidden}
+.feuille::before{content:"COPIE NUMÉRIQUE";position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:3.4rem;font-weight:900;letter-spacing:.06em;color:rgba(91,59,219,.05);white-space:nowrap;pointer-events:none}
+.feuille > *{position:relative}
+.feuille-tete{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;text-align:center;font-size:.72rem;margin-bottom:18px}
+.feuille-tete b{display:block;font-size:.78rem}
+.feuille-tete i{display:block;color:var(--gris)}
+.feuille-tete .sceau{width:44px;height:44px;border-radius:12px;background:var(--violet);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;line-height:1;margin:0 auto}
+.feuille-tete .sceau small{font-size:.38rem;letter-spacing:.04em;margin-top:2px}
+.feuille-titre{background:var(--violet);color:#fff;border-radius:12px;text-align:center;padding:16px 10px;margin-bottom:18px}
+.feuille-titre b{display:block;font-size:1.15rem;letter-spacing:.02em}
+.feuille-titre span{font-size:.85rem;opacity:.9}
+.feuille h3.sec{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:var(--violet);border-bottom:1.5px solid var(--violet);padding-bottom:5px;margin:18px 0 8px}
+.feuille .grille-doc{display:grid;grid-template-columns:1fr;gap:0 18px}
+.feuille table.doc{width:100%;border-collapse:collapse;font-size:.92rem}
+.feuille table.doc th{width:38%;text-align:left;background:#F4F3FA;color:var(--gris);font-size:.74rem;font-weight:800;padding:8px 10px;border:1px solid #DDD9EF}
+.feuille table.doc td{font-weight:700;padding:8px 10px;border:1px solid #DDD9EF}
+.feuille .mentions{border:1px solid #DDD9EF;border-radius:10px;background:#F4F3FA;padding:12px 14px}
+.feuille .mentions.actives{background:var(--violet-clair)}
+.feuille-pied{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;margin-top:22px;padding-top:16px;border-top:1px dashed #D5D2E4;flex-wrap:wrap}
+.feuille-pied .signature{min-width:220px}
+.feuille-pied .trait{border-bottom:1px solid #D5D2E4;height:46px;margin-bottom:4px}
+.barre-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+@media (min-width:960px){
+  body{background:var(--fond)}
+  .citoyen-shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+  .lateral-citoyen{display:flex}
+  .app-citoyen{max-width:1180px;width:100%;margin:0;min-height:100vh;border-radius:0;box-shadow:none;background:transparent;padding:34px 44px 70px}
+  .nav-bas{display:none}
+  .app-citoyen h1{font-size:2rem}
+  .entete .salut{font-size:2.3rem}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start}
+  .cols.deux-tiers{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+  .cols > .col-droite{order:0}
+  .cartes-actes{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:18px}
+  .cartes-actes .card{margin:0}
+  .cta{max-width:none}
+  .liste-demandes,.groupe,.card,.cal{background:#fff}
+  .form-centre{max-width:700px;margin:0 auto;background:#fff;border:1px solid var(--bordure);border-radius:24px;padding:30px 36px 34px;box-shadow:var(--ombre)}
+  .sheet-fond.ouvert{display:flex;align-items:center;justify-content:center}
+  .sheet{position:relative;left:auto;bottom:auto;transform:none;border-radius:26px;width:560px;padding:22px 28px 30px}
+  .sheet .poignee{display:none}
+  .page-feuille{max-width:860px;margin:0 auto}
+  .feuille{padding:36px 40px}
+  .feuille-tete{font-size:.8rem}
+  .feuille-titre b{font-size:1.4rem}
+  .feuille .grille-doc{grid-template-columns:1fr 1fr}
+  .creneaux{grid-template-columns:repeat(4,1fr)}
+  .page-auth{max-width:520px}
+}
+@media (min-width:1280px){
+  .cartes-actes{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+}
+@media print{
+  .lateral-citoyen,.barre-haut,.flashs,.barre-actions,.note{display:none!important}
+  .citoyen-shell{display:block}
+  .app-citoyen{padding:0;background:#fff;box-shadow:none;border-radius:0;max-width:none}
+  .feuille{box-shadow:none;border:0}
+  body{background:#fff}
+}
+
+.barre-actions .btn{white-space:nowrap}
+.barre-haut{flex-wrap:nowrap}

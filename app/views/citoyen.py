@@ -30,6 +30,20 @@ def _moi():
     return utilisateur_courant()
 
 
+ENDPOINTS_AUTORISES_EN_ATTENTE = {"citoyen.accueil", "citoyen.profil"}
+
+
+@bp.before_request
+def _suspendre_si_rattachement_en_attente():
+    """Tant qu'un agent n'a pas confirmé le rattachement au dossier existant, le compte reste limité."""
+    u = utilisateur_courant()
+    if isinstance(u, Citoyen) and u.rattachement_en_attente \
+            and request.endpoint not in ENDPOINTS_AUTORISES_EN_ATTENTE:
+        flash("Votre rattachement est en attente de confirmation par un agent : cette page est "
+              "temporairement indisponible.", "info")
+        return redirect(url_for("citoyen.accueil"))
+
+
 def _demande_du_citoyen(demande_id):
     demande = db.session.get(Demande, demande_id)
     if demande is None or demande.citoyen_id != _moi().id:

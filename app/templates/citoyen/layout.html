@@ -1,16 +1,39 @@
 {% extends "base.html" %}
-{% from "partials/macros.html" import icon, flashs %}
+{% from "partials/macros.html" import icon, flashs, csrf %}
 {% block corps %}
-<div class="app-citoyen">
-  {{ flashs() }}
-  {% block contenu %}{% endblock %}
-  {% if not sans_nav %}
-  <nav class="nav-bas" aria-label="Navigation principale">
-    <a href="{{ url_for('citoyen.accueil') }}" class="{{ 'actif' if onglet == 'accueil' }}">{{ icon('home') }}Accueil</a>
-    <a href="{{ url_for('citoyen.demandes') }}" class="{{ 'actif' if onglet == 'demandes' }}">{{ icon('doc') }}Demandes</a>
-    <a href="{{ url_for('citoyen.rendez_vous') }}" class="{{ 'actif' if onglet == 'rdv' }}">{{ icon('calendar') }}Rendez-vous</a>
-    <a href="{{ url_for('citoyen.actes') }}" class="{{ 'actif' if onglet == 'actes' }}">{{ icon('acte') }}Actes</a>
-  </nav>
-  {% endif %}
+<div class="citoyen-shell">
+  <aside class="lateral lateral-citoyen">
+    <div class="marque"><span class="carre">{{ icon('mairie', 22) }}</span><span>État civil<small>Espace citoyen</small></span></div>
+    <nav aria-label="Navigation principale">
+      <a class="{{ 'actif' if onglet == 'accueil' }}" href="{{ url_for('citoyen.accueil') }}">{{ icon('home') }} Accueil</a>
+      <a class="{{ 'actif' if onglet == 'demandes' }}" href="{{ url_for('citoyen.demandes') }}">{{ icon('doc') }} Mes demandes</a>
+      <a class="{{ 'actif' if onglet == 'rdv' }}" href="{{ url_for('citoyen.rendez_vous') }}">{{ icon('calendar') }} Rendez-vous</a>
+      <a class="{{ 'actif' if onglet == 'actes' }}" href="{{ url_for('citoyen.actes') }}">{{ icon('acte') }} Mes actes</a>
+      <div class="section-nav">Nouvelle demande</div>
+      <a href="{{ url_for('citoyen.nouvelle_naissance') }}">{{ icon('baby') }} Acte de naissance</a>
+      <a href="{{ url_for('citoyen.nouvelle_mariage') }}">{{ icon('heart') }} Acte de mariage</a>
+      <div class="section-nav">Mon compte</div>
+      <a class="{{ 'actif' if onglet == 'profil' }}" href="{{ url_for('citoyen.profil') }}">{{ icon('user') }} Mon profil</a>
+      <a class="{{ 'actif' if onglet == 'situation' }}" href="{{ url_for('citoyen.situation') }}">{{ icon('split') }} Situation matrimoniale</a>
+    </nav>
+    <div class="utilisateur">
+      <span class="avatar">{{ user.initiales }}</span>
+      <div style="flex:1;min-width:0"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ user.personne.prenoms }}</b><small>{{ user.login }}</small></div>
+      <form method="post" action="{{ url_for('auth.deconnexion') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" type="submit" aria-label="Se déconnecter" title="Se déconnecter">{{ icon('logout', 18) }}</button></form>
+    </div>
+  </aside>
+
+  <div class="app-citoyen">
+    {{ flashs() }}
+    {% block contenu %}{% endblock %}
+    {% if not sans_nav %}
+    <nav class="nav-bas" aria-label="Navigation principale">
+      <a href="{{ url_for('citoyen.accueil') }}" class="{{ 'actif' if onglet in ('accueil', 'profil', 'situation') }}">{{ icon('home') }}Accueil</a>
+      <a href="{{ url_for('citoyen.demandes') }}" class="{{ 'actif' if onglet == 'demandes' }}">{{ icon('doc') }}Demandes</a>
+      <a href="{{ url_for('citoyen.rendez_vous') }}" class="{{ 'actif' if onglet == 'rdv' }}">{{ icon('calendar') }}Rendez-vous</a>
+      <a href="{{ url_for('citoyen.actes') }}" class="{{ 'actif' if onglet == 'actes' }}">{{ icon('acte') }}Actes</a>
+    </nav>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

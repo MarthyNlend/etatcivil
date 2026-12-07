@@ -24,6 +24,7 @@ def create_app(config=None):
         ACTES_DIR=str(instance / "actes"),
         OUTBOX_DIR=str(instance / "outbox"),
         DEMO_MODE=os.environ.get("DEMO_MODE", "1") == "1",
+        BASE_URL=os.environ.get("BASE_URL", "http://127.0.0.1:5000"),   # adresse encodée dans le QR des actes
         CSRF_ACTIF=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",

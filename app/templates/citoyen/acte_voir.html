@@ -3,33 +3,82 @@
 {% set onglet = 'actes' %}
 {% block titre %}{{ acte.numero_acte }}{% endblock %}
 {% block contenu %}
-<div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.actes') }}" aria-label="Retour">{{ icon('retour') }}</a>
-  <a class="btn btn-primary btn-sm" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ icon('download', 18) }} PDF</a></div>
-<div class="muted small" style="font-weight:700">{{ acte.libelle_type }}</div>
-<h1>N° {{ acte.numero_acte }}</h1>
-<p class="muted">Établi le {{ acte.date_etablissement|date_fr }}</p>
+{% set demande = acte.demande %}
+{% set centre = demande.centre if demande and demande.centre else "Centre d'état civil de Douala 1er" %}
+{% set annee = acte.numero_acte.split('-')[1] %}
+<div class="page-feuille">
+<div class="barre-haut">
+  <a class="retour" href="{{ url_for('citoyen.actes') }}" aria-label="Retour">{{ icon('retour') }}</a>
+  <div class="barre-actions">
+    <button class="btn btn-sm" type="button" onclick="window.print()">Imprimer</button>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ icon('download', 18) }} Télécharger le PDF</a>
+  </div>
+</div>
 
-{% if acte.type == 'naissance' %}
-  {% set e = acte.personne %}
-  <div class="groupe">
-    <div class="kv"><span>Nom</span><span>{{ e.nom }}</span></div>
-    <div class="kv"><span>Prénoms</span><span>{{ e.prenoms }}</span></div>
-    <div class="kv"><span>Sexe</span><span>{{ e.sexe.value }}</span></div>
-    <div class="kv"><span>Né(e) le</span><span>{{ e.date_naissance|date_fr }}</span></div>
-    <div class="kv"><span>Lieu</span><span>{{ e.lieu_naissance }}</span></div>
-    <div class="kv"><span>Père</span><span>{{ e.pere.nom_complet if e.pere else 'Non déclaré' }}</span></div>
-    <div class="kv"><span>Mère</span><span>{{ e.mere.nom_complet if e.mere else '—' }}</span></div>
+<article class="feuille">
+  <div class="feuille-tete">
+    <div><b>RÉPUBLIQUE DU CAMEROUN</b><i>Paix – Travail – Patrie</i></div>
+    <div><span class="sceau">EC<small>ÉTAT CIVIL</small></span></div>
+    <div><b>REPUBLIC OF CAMEROON</b><i>Peace – Work – Fatherland</i></div>
   </div>
-  {% if e.est_decede %}<div class="note">{{ icon('info') }}<span>Mention marginale : décédé(e).</span></div>{% endif %}
-{% else %}
-  {% set m = acte.mariage %}
-  <div class="groupe">
-    <div class="kv"><span>Époux</span><span>{{ m.epoux.nom_complet }}</span></div>
-    <div class="kv"><span>Épouse</span><span>{{ m.epouse.nom_complet }}</span></div>
-    <div class="kv"><span>Célébration</span><span>{{ m.date_celebration|date_fr }}</span></div>
-    <div class="kv"><span>Régime</span><span>{{ m.regime.value }}</span></div>
-    <div class="kv"><span>État du mariage</span><span>{{ chip(m.etat.value, m.classe_etat) }}</span></div>
+  <div class="muted small" style="text-align:center;margin:-8px 0 14px">{{ centre }}</div>
+
+  <div class="feuille-titre">
+    <b>{{ "EXTRAIT D'ACTE DE NAISSANCE" if acte.type == 'naissance' else "EXTRAIT D'ACTE DE MARIAGE" }}</b>
+    <span>N° {{ acte.numero_acte }} · Registre de l'année {{ annee }}</span>
   </div>
-  {% if not m.en_cours %}<div class="note">{{ icon('info') }}<span>Mention marginale : {{ m.etat.value|lower }} le {{ m.date_dissolution|date_fr }}. Un mariage n'est jamais effacé : il reste consultable dans votre historique.</span></div>{% endif %}
-{% endif %}
+
+  {% if acte.type == 'naissance' %}
+    {% set e = acte.personne %}
+    <h3 class="sec">L'enfant</h3>
+    <table class="doc">
+      <tr><th>Nom</th><td>{{ e.nom }}</td></tr>
+      <tr><th>Prénoms</th><td>{{ e.prenoms }}</td></tr>
+      <tr><th>Sexe</th><td>{{ e.sexe.value }}</td></tr>
+      <tr><th>Né(e) le</th><td>{{ e.date_naissance|date_fr }}{% if demande and demande.heure_naissance %} à {{ demande.heure_naissance|heure_fr }}{% endif %}</td></tr>
+      <tr><th>Lieu de naissance</th><td>{{ e.lieu_naissance }}</td></tr>
+    </table>
+    <div class="grille-doc">
+      <div><h3 class="sec">Le père</h3>
+        {% if e.pere %}<table class="doc"><tr><th>Nom</th><td>{{ e.pere.nom }}</td></tr><tr><th>Prénoms</th><td>{{ e.pere.prenoms }}</td></tr><tr><th>Né(e) le</th><td>{{ e.pere.date_naissance|date_fr }}</td></tr><tr><th>À</th><td>{{ e.pere.lieu_naissance }}</td></tr></table>
+        {% else %}<table class="doc"><tr><th>Père</th><td>Non déclaré</td></tr></table>{% endif %}</div>
+      <div><h3 class="sec">La mère</h3>
+        {% if e.mere %}<table class="doc"><tr><th>Nom</th><td>{{ e.mere.nom }}</td></tr><tr><th>Prénoms</th><td>{{ e.mere.prenoms }}</td></tr><tr><th>Né(e) le</th><td>{{ e.mere.date_naissance|date_fr }}</td></tr><tr><th>À</th><td>{{ e.mere.lieu_naissance }}</td></tr></table>
+        {% else %}<table class="doc"><tr><th>Mère</th><td>—</td></tr></table>{% endif %}</div>
+    </div>
+    {% if demande %}
+    <h3 class="sec">Déclaration</h3>
+    <table class="doc"><tr><th>Déclarant</th><td>{{ demande.declarant_lien or '—' }}</td></tr><tr><th>Centre d'état civil</th><td>{{ centre }}</td></tr><tr><th>Référence de la demande</th><td>{{ demande.reference }}</td></tr></table>
+    {% endif %}
+    {% set mentions = ['Personne enregistrée comme décédée.'] if e.est_decede else [] %}
+  {% else %}
+    {% set m = acte.mariage %}
+    <div class="grille-doc">
+      <div><h3 class="sec">L'époux</h3><table class="doc"><tr><th>Nom</th><td>{{ m.epoux.nom }}</td></tr><tr><th>Prénoms</th><td>{{ m.epoux.prenoms }}</td></tr><tr><th>Né(e) le</th><td>{{ m.epoux.date_naissance|date_fr }}</td></tr><tr><th>À</th><td>{{ m.epoux.lieu_naissance }}</td></tr></table></div>
+      <div><h3 class="sec">L'épouse</h3><table class="doc"><tr><th>Nom</th><td>{{ m.epouse.nom }}</td></tr><tr><th>Prénoms</th><td>{{ m.epouse.prenoms }}</td></tr><tr><th>Né(e) le</th><td>{{ m.epouse.date_naissance|date_fr }}</td></tr><tr><th>À</th><td>{{ m.epouse.lieu_naissance }}</td></tr></table></div>
+    </div>
+    <h3 class="sec">Le mariage</h3>
+    <table class="doc">
+      <tr><th>Date de célébration</th><td>{{ m.date_celebration|date_fr }}</td></tr>
+      {% if demande and demande.lieu_celebration %}<tr><th>Lieu de célébration</th><td>{{ demande.lieu_celebration }}</td></tr>{% endif %}
+      <tr><th>Régime matrimonial</th><td>{{ m.regime.value }}</td></tr>
+      <tr><th>État du mariage</th><td>{{ chip(m.etat.value, m.classe_etat) }}</td></tr>
+    </table>
+    {% set mentions = [] if m.en_cours else [m.etat.value ~ ' le ' ~ (m.date_dissolution|date_fr) ~ '.'] %}
+  {% endif %}
+
+  <h3 class="sec">Mentions marginales</h3>
+  <div class="mentions {{ 'actives' if mentions }}">{% if mentions %}{% for t in mentions %}• {{ t }}<br>{% endfor %}{% else %}Aucune mention marginale.{% endif %}</div>
+
+  <div class="feuille-pied">
+    <div class="small muted"><b>Vérifier l'authenticité</b><br>Adresse : <a href="{{ url_for('auth.verification', numero=acte.numero_acte) }}">/verification/{{ acte.numero_acte }}</a></div>
+    <div class="signature">
+      <div>Fait à {{ centre.replace("Centre d'état civil de ", '') }}, le {{ acte.date_etablissement|date_fr }}</div>
+      <div style="font-weight:800;margin-top:8px">L'Officier d'état civil</div>
+      <div class="trait"></div>
+      <div class="muted small">{{ demande.agent.nom_complet if demande and demande.agent else "Agent d'état civil" }}</div>
+    </div>
+  </div>
+</article>
+</div>
 {% endblock %}

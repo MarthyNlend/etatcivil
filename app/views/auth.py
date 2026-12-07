@@ -7,7 +7,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template, req
                    url_for)
 
 from ..extensions import db
-from ..models import Citoyen, Personne, Sexe, Utilisateur
+from ..models import Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur
 from ..security import page_accueil_pour, utilisateur_courant
 from ..services import envoyer_email_simule
 from ..utils import cni_valide, meme_nom, nettoyer_cni, parse_date, texte
@@ -68,6 +68,25 @@ def _generer_login_citoyen():
             return login
 
 
+def retrouver_dossier_existant(donnees, naissance, sexe):
+    """Rattache le compte à une personne déjà enregistrée sans CNI (ex. enfant dont l'acte a été
+    établi par un parent). Conditions : identité identique (nom, prénoms, date et lieu de naissance),
+    personne majeure, aucun compte existant, et nom de la mère identique à celui du dossier."""
+    if not donnees["nom_mere"]:
+        return None
+    majeur = (date.today() - naissance).days >= 18 * 365.25
+    if not majeur:
+        return None
+    candidats = Personne.query.filter(Personne.numero_cni.is_(None), Personne.sexe == sexe,
+                                      Personne.date_naissance == naissance).all()
+    trouves = [p for p in candidats
+               if p.compte is None and meme_nom(p.nom, donnees["nom"])
+               and meme_nom(p.prenoms, donnees["prenoms"])
+               and meme_nom(p.lieu_naissance, donnees["lieu_naissance"])
+               and p.mere is not None and meme_nom(p.mere.nom, donnees["nom_mere"])]
+    return trouves[0] if len(trouves) == 1 else None
+
+
 def _lire_inscription(form):
     donnees = {
         "nom": texte(form.get("nom"), 80).upper(),
@@ -76,6 +95,7 @@ def _lire_inscription(form):
         "date_naissance": form.get("date_naissance", ""),
         "lieu_naissance": texte(form.get("lieu_naissance"), 120),
         "cni": nettoyer_cni(form.get("cni")),
+        "nom_mere": texte(form.get("nom_mere"), 80),
         "telephone": texte(form.get("telephone"), 30),
         "email": texte(form.get("email"), 120).lower(),
     }
@@ -115,8 +135,13 @@ def inscription():
                     erreurs["cni"] = "Un compte existe déjà pour ce numéro de CNI."
                 elif not meme_nom(personne.nom, donnees["nom"]) or personne.sexe != sexe:
                     erreurs["cni"] = "Ce numéro de CNI correspond à une autre identité."
+        dossier = None
         if not erreurs:
             if personne is None:
+                dossier = retrouver_dossier_existant(donnees, naissance, sexe)
+            if dossier is not None:
+                personne = dossier              # rattachement proposé : confirmé ensuite par un agent
+            elif personne is None:
                 personne = Personne(numero_cni=donnees["cni"], nom=donnees["nom"],
                                     prenoms=donnees["prenoms"], sexe=sexe,
                                     date_naissance=naissance, lieu_naissance=donnees["lieu_naissance"])
@@ -126,6 +151,9 @@ def inscription():
                               telephone=donnees["telephone"], email=donnees["email"])
             citoyen.definir_mot_de_passe(mot_de_passe)
             db.session.add(citoyen)
+            if dossier is not None:
+                db.session.add(Rattachement(citoyen=citoyen, dossier=dossier, cni=donnees["cni"],
+                                            nom_mere=donnees["nom_mere"]))
             db.session.commit()
             envoyer_email_simule(
                 donnees["email"], "Votre compte - Gestion de l'état civil",
@@ -135,6 +163,15 @@ def inscription():
             session["uid"] = citoyen.id
             return render_template("auth/identifiants.html", login=citoyen.login,
                                    mot_de_passe=mot_de_passe, email=donnees["email"],
-                                   titre="Votre compte est créé", citoyen=True)
+                                   titre="Votre compte est créé", citoyen=True, en_attente=dossier is not None)
         etape = 0
     return render_template("auth/inscription.html", form=donnees, erreurs=erreurs, etape=etape)
+
+
+@bp.route("/verification/<numero>")
+def verification(numero):
+    """Vérification publique de l'authenticité d'un acte (QR code du PDF).
+
+    Aucune donnée personnelle n'est affichée : seulement le numéro, le type et la date d'établissement."""
+    acte = Acte.query.filter_by(numero_acte=texte(numero, 30), disponible=True).first()
+    return render_template("auth/verification.html", acte=acte, numero=texte(numero, 30)), (200 if acte else 404)

@@ -57,6 +57,12 @@ class StatutRdv(enum.Enum):
     HONORE = "Honoré"
 
 
+class StatutRattachement(enum.Enum):
+    EN_ATTENTE = "En attente"
+    VALIDE = "Validé"
+    REJETE = "Rejeté"
+
+
 class TypeJustificatif(enum.Enum):
     DECES = "Décès d'un conjoint"
     DIVORCE = "Divorce"
@@ -75,6 +81,9 @@ STATUT_CLASSE = {
     StatutDemande.VALIDEE: "chip-ok",
     StatutDemande.ACTE_DISPONIBLE: "chip-ok",
     StatutDemande.REJETEE: "chip-bad",
+    StatutRattachement.EN_ATTENTE: "chip-warn",
+    StatutRattachement.VALIDE: "chip-ok",
+    StatutRattachement.REJETE: "chip-bad",
     StatutJustificatif.EN_ATTENTE: "chip-warn",
     StatutJustificatif.VALIDE: "chip-ok",
     StatutJustificatif.REJETE: "chip-bad",
@@ -290,6 +299,17 @@ class Citoyen(Utilisateur):
     @property
     def initiales(self):
         return (self.personne.prenoms[:1] + self.personne.nom[:1]).upper()
+
+    @property
+    def rattachement_en_attente(self):
+        """Tant qu'un agent n'a pas confirmé le rattachement, l'accès au dossier existant est suspendu."""
+        return self.rattachement is not None and self.rattachement.statut == StatutRattachement.EN_ATTENTE
+
+    @property
+    def cni_affichee(self):
+        if self.personne.numero_cni:
+            return self.personne.numero_cni
+        return self.rattachement.cni if self.rattachement else None
 
 
 class AgentEtatCivil(Utilisateur):
@@ -592,6 +612,62 @@ class Justificatif(db.Model):
         if not motif or not motif.strip():
             raise ValueError("Le motif du rejet est obligatoire.")
         self.statut = StatutJustificatif.REJETE
+        self.motif_rejet = motif.strip()
+        self.agent = agent
+        self.date_traitement = datetime.now()
+
+
+# ----------------------------------------------------------------------------
+# Rattachement d'un compte adulte à son dossier d'état civil existant (confirmé par un agent)
+# ----------------------------------------------------------------------------
+class Rattachement(db.Model):
+    __tablename__ = "rattachement"
+    id = db.Column(db.Integer, primary_key=True)
+    citoyen_id = db.Column(db.Integer, db.ForeignKey("citoyen.id"), unique=True, nullable=False)
+    dossier_id = db.Column(db.Integer, db.ForeignKey("personne.id"), nullable=False)
+    cni = db.Column(db.String(30), nullable=False)            # CNI déclarée, attribuée à la validation
+    nom_mere = db.Column(db.String(80))
+    statut = db.Column(db.Enum(StatutRattachement), nullable=False, default=StatutRattachement.EN_ATTENTE)
+    date_demande = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    date_traitement = db.Column(db.DateTime)
+    motif_rejet = db.Column(db.Text)
+    agent_id = db.Column(db.Integer, db.ForeignKey("agent_etat_civil.id"))
+    citoyen = db.relationship("Citoyen", backref=db.backref("rattachement", uselist=False))
+    dossier = db.relationship("Personne", foreign_keys=[dossier_id])
+    agent = db.relationship("AgentEtatCivil", foreign_keys=[agent_id])
+
+    @property
+    def classe_statut(self):
+        return STATUT_CLASSE[self.statut]
+
+    def _verifier_en_attente(self):
+        if self.statut != StatutRattachement.EN_ATTENTE:
+            raise ValueError("Ce rattachement a déjà été traité.")
+
+    def valider(self, agent):
+        """L'agent a vérifié la CNI originale : le dossier existant devient celui du citoyen."""
+        self._verifier_en_attente()
+        autre = Personne.query.filter(Personne.numero_cni == self.cni,
+                                      Personne.id != self.dossier_id).first()
+        if autre is not None:
+            raise ValueError("Ce numéro de CNI est déjà attribué à une autre personne.")
+        self.dossier.numero_cni = self.cni
+        self.statut = StatutRattachement.VALIDE
+        self.agent = agent
+        self.date_traitement = datetime.now()
+
+    def rejeter(self, agent, motif):
+        """Le dossier reste intact ; le compte conserve une identité distincte, sans accès à l'acte."""
+        self._verifier_en_attente()
+        if not motif or not motif.strip():
+            raise ValueError("Le motif du rejet est obligatoire.")
+        d = self.dossier
+        nouvelle = Personne(numero_cni=self.cni, nom=d.nom, prenoms=d.prenoms, sexe=d.sexe,
+                            date_naissance=d.date_naissance, lieu_naissance=d.lieu_naissance)
+        db.session.add(nouvelle)
+        db.session.flush()
+        self.citoyen.personne = nouvelle
+        self.statut = StatutRattachement.REJETE
         self.motif_rejet = motif.strip()
         self.agent = agent
         self.date_traitement = datetime.now()

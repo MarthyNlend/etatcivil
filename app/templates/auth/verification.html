@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import icon %}
+{% block titre %}Vérification d'un acte{% endblock %}
+{% block corps %}
+<main class="page-auth">
+  <div class="logo"><span class="carre">{{ icon('mairie', 24) }}</span><span>État civil<br><small class="muted">Vérification d'authenticité</small></span></div>
+  {% if acte %}
+    <div style="width:64px;height:64px;border-radius:18px;background:var(--ok-bg);color:var(--ok);display:flex;align-items:center;justify-content:center;margin-bottom:18px">{{ icon('shield', 30) }}</div>
+    <h1>Acte authentique</h1>
+    <p class="muted">Ce numéro correspond à un acte établi et disponible dans l'application de gestion de l'état civil.</p>
+    <div class="groupe">
+      <div class="kv"><span>Numéro</span><span>{{ acte.numero_acte }}</span></div>
+      <div class="kv"><span>Type</span><span>{{ acte.libelle_type }}</span></div>
+      <div class="kv"><span>Établi le</span><span>{{ acte.date_etablissement|date_fr }}</span></div>
+    </div>
+    <div class="note">{{ icon('lock') }}<span>Aucune donnée personnelle n'est affichée sur cette page. Comparez ces informations avec celles du document présenté.</span></div>
+  {% else %}
+    <div style="width:64px;height:64px;border-radius:18px;background:var(--bad-bg);color:var(--bad);display:flex;align-items:center;justify-content:center;margin-bottom:18px">{{ icon('x', 30) }}</div>
+    <h1>Acte introuvable</h1>
+    <p class="muted">Aucun acte disponible ne porte le numéro <b>{{ numero }}</b>. Le document présenté ne peut pas être authentifié.</p>
+  {% endif %}
+  <a class="btn btn-block" href="{{ url_for('auth.index') }}">Aller à l'application</a>
+</main>
+{% endblock %}

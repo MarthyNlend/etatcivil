@@ -5,7 +5,8 @@
 {% block contenu %}
 <div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.demande_detail', demande_id=demande.id) }}" aria-label="Retour">{{ icon('retour') }}</a><span></span></div>
 <h1>Prendre rendez-vous</h1>
-
+<div class="cols">
+<div>
 <form method="get" class="card" style="padding:12px 16px">
   <label class="lbl" for="sel-demande" style="margin-top:0">Pour la demande</label>
   <select class="input" id="sel-demande" name="demande" onchange="this.form.submit()">
@@ -29,6 +30,8 @@
   </div>
 </div>
 
+</div>
+<div>
 {% if choisi %}
 <form method="post">
   {{ csrf() }}
@@ -46,4 +49,6 @@
 {% else %}
 <div class="note warn">{{ icon('info') }}<span>Aucun créneau disponible ce mois-ci. Consultez le mois suivant.</span></div>
 {% endif %}
+</div>
+</div>
 {% endblock %}

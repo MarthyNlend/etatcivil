@@ -3,26 +3,29 @@
 {% set onglet = 'actes' %}
 {% block titre %}Mes actes{% endblock %}
 {% block contenu %}
+{% set sur_enfants = request.args.get('onglet') == 'enfants' %}
 <h1>Mes actes</h1>
-<div class="seg" style="margin-bottom:16px">
-  <a style="all:unset;display:block;text-align:center;padding:12px 8px;border-radius:10px;font-weight:700;cursor:pointer;{{ 'background:#fff;color:#14142B;box-shadow:0 1px 2px rgba(20,20,43,.1)' if onglet_actif == 'moi' or request.args.get('onglet') != 'enfants' else 'color:#6B6B80' }}" href="{{ url_for('citoyen.actes') }}">Mes actes ({{ nb_moi }})</a>
-  <a style="all:unset;display:block;text-align:center;padding:12px 8px;border-radius:10px;font-weight:700;cursor:pointer;{{ 'background:#fff;color:#14142B;box-shadow:0 1px 2px rgba(20,20,43,.1)' if request.args.get('onglet') == 'enfants' else 'color:#6B6B80' }}" href="{{ url_for('citoyen.actes', onglet='enfants') }}">Mes enfants ({{ nb_enfants }})</a>
+<div class="onglets" role="tablist">
+  <a class="{{ '' if sur_enfants else 'actif' }}" href="{{ url_for('citoyen.actes') }}">Mes actes ({{ nb_moi }})</a>
+  <a class="{{ 'actif' if sur_enfants }}" href="{{ url_for('citoyen.actes', onglet='enfants') }}">Mes enfants ({{ nb_enfants }})</a>
 </div>
+<div class="cartes-actes">
 {% for a in liste %}
-<div class="card">
-  <div style="display:flex;gap:14px">
-    <span class="avatar" style="border-radius:14px;width:52px;height:52px">{{ icon('acte', 24) }}</span>
+<div class="card carte-acte">
+  <div class="corps">
+    <span class="pastille-acte {{ 'mariage' if a.type == 'mariage' }}">{{ icon('heart' if a.type == 'mariage' else 'baby', 26) }}</span>
     <div>
-      <div class="muted small" style="font-weight:700">{{ a.libelle_type }}{% if a.type == 'mariage' and not a.mariage.en_cours %} · {{ a.mariage.etat.value|lower }}{% endif %}</div>
-      {% if a.type == 'mariage' %}
-      <div style="font-size:1.2rem;font-weight:800">Avec {{ a.mariage.conjoint_de(user.personne).nom_complet }}</div>
-      {% else %}
-      <div style="font-size:1.2rem;font-weight:800">{{ a.personne.nom_complet }}</div>
-      {% endif %}
-      <div class="muted">N° {{ a.numero_acte }} · établi le {{ a.date_etablissement|date_fr }}</div>
+      <div class="muted small" style="font-weight:700">{{ a.libelle_type }}</div>
+      <div class="titre-acte">{% if a.type == 'mariage' %}Avec {{ a.mariage.conjoint_de(user.personne).nom_complet }}{% else %}{{ a.personne.nom_complet }}{% endif %}</div>
+      <div class="muted small">N° {{ a.numero_acte }} · établi le {{ a.date_etablissement|date_fr }}</div>
+      <div class="puces">
+        {{ chip('Disponible', 'chip-ok') }}
+        {% if a.type == 'mariage' %}{{ chip(a.mariage.etat.value, a.mariage.classe_etat) }}{% endif %}
+        {% if a.type == 'naissance' and a.personne.est_decede %}{{ chip('Décédé(e)', 'chip-neutral') }}{% endif %}
+      </div>
     </div>
   </div>
-  <div class="row2" style="margin-top:14px">
+  <div class="row2">
     <a class="btn" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ icon('eye', 18) }} Voir</a>
     <a class="btn btn-primary" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}">{{ icon('download', 18) }} PDF</a>
   </div>
@@ -30,5 +33,6 @@
 {% else %}
 <div class="card plat muted">Aucun acte disponible pour le moment. Un acte apparaît ici lorsque l'administration a validé votre dossier et l'a rendu disponible.</div>
 {% endfor %}
+</div>
 <div class="note">{{ icon('lock') }}<span>Seuls les actes qui vous concernent et ceux de vos enfants sont visibles ici.</span></div>
 {% endblock %}

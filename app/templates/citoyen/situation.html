@@ -1,6 +1,6 @@
 {% extends "citoyen/layout.html" %}
 {% from "partials/macros.html" import icon, chip, csrf %}
-{% set onglet = 'accueil' %}
+{% set onglet = 'situation' %}
 {% block titre %}Situation matrimoniale{% endblock %}
 {% block contenu %}
 <div class="barre-haut"><a class="retour" href="{{ url_for('citoyen.profil') }}" aria-label="Retour">{{ icon('retour') }}</a><span></span></div>
@@ -8,6 +8,8 @@
 <div class="note violet">{{ icon('heart') }}<span><b>{{ personne.situation_matrimoniale }}</b><br>Calculée à partir de vos mariages. Un mariage n'est jamais effacé : il reste dans votre historique avec son état.</span></div>
 
 {% if erreur %}<div class="note bad" role="alert">{{ icon('info') }}<span>{{ erreur }}</span></div>{% endif %}
+<div class="cols">
+<div>
 <h2 style="margin-top:20px">Historique de mes mariages</h2>
 {% for m in mariages %}
 <div class="card">
@@ -21,9 +23,11 @@
 <div class="card plat muted">Aucun mariage enregistré.</div>
 {% endfor %}
 
+</div>
+<div>
 {% set en_cours = mariages|selectattr('en_cours')|list %}
 {% if en_cours %}
-<h2 style="margin-top:22px">Déposer un justificatif</h2>
+<h2 style="margin-top:20px">Déposer un justificatif</h2>
 <p class="muted">Pour libérer une demande de mariage bloquée, déposez le document scanné d'un décès ou d'un divorce. Un agent autorisé le validera ou le rejettera avec un motif.</p>
 <form method="post" enctype="multipart/form-data" class="card">
   {{ csrf() }}
@@ -58,4 +62,6 @@
 </div>
 {% endfor %}
 {% endif %}
+</div>
+</div>
 {% endblock %}

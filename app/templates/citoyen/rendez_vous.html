@@ -4,7 +4,8 @@
 {% block titre %}Rendez-vous{% endblock %}
 {% block contenu %}
 <h1>Rendez-vous</h1>
-
+<div class="cols">
+<div>
 {% if sans_rdv %}
 <div class="note warn" style="flex-direction:column;gap:8px"><b>Rendez-vous à prendre</b>
   {% for d in sans_rdv %}
@@ -14,7 +15,7 @@
 </div>
 {% endif %}
 
-<div class="titre-section"><h2>À venir</h2></div>
+<div class="titre-section" style="margin-top:0"><h2>À venir</h2></div>
 {% for r in a_venir %}
 <div class="card"><div class="rdv-carte">
   <div class="date-bloc"><small>{{ r.creneau.date|jour_court|upper }}</small><b>{{ '%02d' % r.creneau.date.day }}</b></div>
@@ -29,8 +30,10 @@
 <div class="card plat muted">Aucun rendez-vous à venir.</div>
 {% endfor %}
 
+</div>
+<div>
 {% if passes %}
-<div class="titre-section"><h2>Historique</h2></div>
+<div class="titre-section" style="margin-top:0"><h2>Historique</h2></div>
 <div class="liste-demandes">
   {% for r in passes %}
   <div class="item"><span>{{ r.creneau.date|date_fr }} à {{ r.creneau.heure_debut|heure_fr }}<br><span class="muted small">{{ r.demande.reference }}</span></span>{{ chip(r.statut.value, r.classe_statut) }}</div>
@@ -38,4 +41,6 @@
 </div>
 {% endif %}
 <div class="note">{{ icon('info') }}<span>Au rendez-vous, vous effectuez les formalités administratives et financières en présentiel. Aucun paiement n'est géré par l'application.</span></div>
+</div>
+</div>
 {% endblock %}

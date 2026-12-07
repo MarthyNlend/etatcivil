@@ -345,7 +345,7 @@ class TestParcoursComplet(BaseTest):                                            
 
     def test_historique_des_mariages_dans_les_actes(self):
         html = self.citoyen().get("/actes").get_data(as_text=True)
-        self.assertIn("dissous par divorce", html)
+        self.assertIn("Dissous par divorce", html)
 
     def test_doublon_de_demande_refuse(self):
         c = self.citoyen()

@@ -8,11 +8,21 @@
   <a class="avatar" href="{{ url_for('citoyen.profil') }}" aria-label="Mon profil">{{ user.initiales }}</a>
 </div>
 
-<button class="cta" type="button" data-ouvrir="#feuille-demande">
+{% set ra = user.rattachement %}
+{% if ra and ra.statut.name == 'EN_ATTENTE' %}
+<div class="note warn" style="align-items:flex-start">{{ icon('acte') }}<div><b>Rattachement en attente de confirmation</b><br>Un dossier d'état civil à votre nom a été retrouvé. Présentez votre CNI originale à un agent du centre d'état civil pour le rattacher à votre compte. Vos actes et les nouvelles demandes seront accessibles après cette confirmation.</div></div>
+{% elif ra and ra.statut.name == 'REJETE' %}
+<div class="note bad" style="align-items:flex-start">{{ icon('x') }}<div><b>Rattachement refusé</b><br>{{ ra.motif_rejet }}</div></div>
+{% endif %}
+<div class="cols">
+<div>
+{% if not user.rattachement_en_attente %}
+<a class="cta" href="#feuille-demande" data-ouvrir="#feuille-demande" role="button">
   <span class="pastille">{{ icon('plus', 26) }}</span>
   <span><b>Nouvelle demande d'acte</b><span class="sous">Naissance ou mariage</span></span>
   <span class="fl">{{ icon('chevron') }}</span>
-</button>
+</a>
+{% endif %}
 
 <div class="titre-section"><h2>Prochain rendez-vous</h2></div>
 {% if prochain %}
@@ -26,7 +36,9 @@
 <div class="card plat muted">Aucun rendez-vous à venir. Après l'enregistrement d'une demande, prenez rendez-vous pour effectuer les formalités au service d'état civil.</div>
 {% endif %}
 
-<div class="titre-section"><h2>Mes demandes</h2><a href="{{ url_for('citoyen.demandes') }}"><b>Tout voir</b></a></div>
+</div>
+<div>
+<div class="titre-section" style="margin-top:0"><h2>Mes demandes</h2><a href="{{ url_for('citoyen.demandes') }}"><b>Tout voir</b></a></div>
 {% if demandes %}
 <div class="liste-demandes">
   {% for d in demandes %}
@@ -41,6 +53,8 @@
 {% endif %}
 
 <div class="note">{{ icon('info') }}<span>L'application ne gère aucun paiement. Les formalités administratives et financières se font en présentiel au service d'état civil.</span></div>
+</div>
+</div>
 
 <div class="sheet-fond" id="feuille-demande"><div class="sheet" role="dialog" aria-label="Nouvelle demande">
   <div class="poignee"></div>

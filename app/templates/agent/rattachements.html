@@ -1,0 +1,55 @@
+{% extends "staff_layout.html" %}
+{% from "partials/macros.html" import icon, chip, csrf %}
+{% set section = 'rattachements' %}
+{% block titre %}Rattachements{% endblock %}
+{% block contenu %}
+<div class="contenu-tete"><div><h1>Rattachements de dossiers</h1>
+  <span class="muted">Un adulte a créé un compte et son dossier d'état civil existant a été retrouvé. Confirmez le lien après vérification de sa CNI originale.</span></div></div>
+
+<h2>À confirmer ({{ en_attente|length }})</h2>
+{% for r in en_attente %}
+{% set d = r.dossier %}
+<div class="card">
+  <div class="deux" style="grid-template-columns:1fr 1fr">
+    <div>
+      <div class="muted small" style="font-weight:800">DÉCLARÉ PAR LE CITOYEN</div>
+      <div class="fiche" style="grid-template-columns:1fr">
+        <div><small>Compte</small>{{ r.citoyen.login }} · demandé le {{ r.date_demande|datetime_fr }}</div>
+        <div><small>Identité déclarée</small>{{ d.nom_complet }}, née(e) le {{ d.date_naissance|date_fr }} à {{ d.lieu_naissance }}</div>
+        <div><small>CNI déclarée</small><b>{{ r.cni }}</b></div>
+        <div><small>Nom de la mère déclaré</small>{{ r.nom_mere }}</div>
+        <div><small>Contact</small>{{ r.citoyen.telephone or '—' }} · {{ r.citoyen.email or '—' }}</div>
+      </div>
+    </div>
+    <div>
+      <div class="muted small" style="font-weight:800">DOSSIER EXISTANT</div>
+      <div class="fiche" style="grid-template-columns:1fr">
+        <div><small>Père</small>{{ d.pere.nom_complet if d.pere else 'Non déclaré' }}</div>
+        <div><small>Mère</small>{{ d.mere.nom_complet if d.mere else '—' }}</div>
+        <div><small>Acte(s) de naissance</small>{% for a in actes[r.dossier_id] %}{{ a.numero_acte }} (établi le {{ a.date_etablissement|date_fr }}){% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</div>
+        <div><small>Situation matrimoniale</small>{{ d.situation_matrimoniale }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="note violet">{{ icon('shield') }}<span>Comparez avec la <b>CNI originale</b> présentée au guichet : nom, prénoms, date et lieu de naissance, numéro. La validation attribue la CNI au dossier et ouvre l'accès aux actes.</span></div>
+  <div class="row2">
+    <form method="post" action="{{ url_for('agent.rattachement_traiter', rattachement_id=r.id) }}">{{ csrf() }}<input type="hidden" name="decision" value="valider">
+      <label class="check" style="margin-top:0"><input type="checkbox" name="cni_verifiee"> J'ai vérifié la CNI originale</label>
+      <button class="btn btn-primary btn-block" type="submit">Confirmer le rattachement</button></form>
+    <details><summary class="btn btn-danger btn-block" style="list-style:none">Refuser avec un motif</summary>
+      <form method="post" action="{{ url_for('agent.rattachement_traiter', rattachement_id=r.id) }}" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="decision" value="rejeter">
+        <textarea class="input" name="motif" required maxlength="400" placeholder="Motif du refus (visible par le citoyen)"></textarea>
+        <button class="btn btn-danger btn-block" style="margin-top:8px" type="submit">Confirmer le refus</button></form></details>
+  </div>
+</div>
+{% else %}<div class="card plat muted">Aucun rattachement en attente.</div>{% endfor %}
+
+<h2 style="margin-top:26px">Derniers rattachements traités</h2>
+<div class="card"><div class="table-wrap"><table class="tab">
+  <thead><tr><th>Compte</th><th>Dossier</th><th>Traité le</th><th>Par</th><th>Résultat</th></tr></thead>
+  {% for r in traites %}
+  <tr><td>{{ r.citoyen.login }}</td><td>{{ r.dossier.nom_complet }}</td><td>{{ r.date_traitement|datetime_fr }}</td><td>{{ r.agent.nom_complet if r.agent else '—' }}</td>
+    <td>{{ chip(r.statut.value, r.classe_statut) }}{% if r.motif_rejet %}<br><span class="muted small">{{ r.motif_rejet }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Aucun rattachement traité.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

@@ -10,6 +10,7 @@
         <a class="{{ 'actif' if section == 'demandes' }}" href="{{ url_for('agent.demandes') }}">{{ icon('doc') }} Demandes</a>
         <a class="{{ 'actif' if section == 'rdv' }}" href="{{ url_for('agent.rendez_vous') }}">{{ icon('calendar') }} Rendez-vous</a>
         <a class="{{ 'actif' if section == 'dissolutions' }}" href="{{ url_for('agent.dissolutions') }}">{{ icon('split') }} Dissolutions</a>
+        <a class="{{ 'actif' if section == 'rattachements' }}" href="{{ url_for('agent.rattachements') }}">{{ icon('user') }} Rattachements</a>
       {% else %}
         <a class="{{ 'actif' if section == 'tableau' }}" href="{{ url_for('admin.tableau') }}">{{ icon('grid') }} Tableau de bord</a>
         <a class="{{ 'actif' if section == 'agents' }}" href="{{ url_for('admin.agents') }}">{{ icon('users') }} Agents et permissions</a>
