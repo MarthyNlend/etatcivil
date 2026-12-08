@@ -1,0 +1,18 @@
+# État civil. Copier dans ~/AppSuivi/sasi-ia/config/proxy/sites/etatcivil.caddy
+# en remplaçant __DOMAINE__, puis : caddy reload (jamais de redémarrage).
+#
+# Aucun bloc « log », volontairement : les liens de vérification des actes
+# portent un jeton, qui ne doit pas s'écrire dans un journal d'accès.
+# Les en-têtes de sécurité (CSP, nosniff, DENY) sont posés par l'application.
+
+__DOMAINE__ {
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy etatcivil-web:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

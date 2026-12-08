@@ -17,3 +17,4 @@ instance/
 # Mesure de couverture (produite à chaque exécution)
 .coverage
 htmlcov/
+sauvegardes/

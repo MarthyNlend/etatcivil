@@ -1,0 +1,33 @@
+# Depuis la racine du dépôt :
+#   docker compose -f deploiement/docker-compose.production.yml --env-file .env up -d --build
+name: etatcivil
+
+services:
+  etatcivil:                       # nom unique sur le réseau partagé « frontal »
+    build:
+      context: ..
+      dockerfile: deploiement/Dockerfile
+    image: etatcivil:production
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?définissez SECRET_KEY dans .env}
+      BASE_URL: https://${DOMAINE:?définissez DOMAINE dans .env}
+      DEMO_MODE: ${DEMO_MODE:-1}
+      AGE_MAJORITE: ${AGE_MAJORITE:-18}
+    volumes:
+      - instance:/app/instance     # base, clé de signature : À SAUVEGARDER
+    networks:
+      frontal:
+        aliases: [etatcivil-web]   # nom visé par Caddy
+    mem_limit: 384m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # Aucun port publié : seul le frontal Caddy l'atteint.
+
+volumes:
+  instance:
+
+networks:
+  frontal:
+    name: frontal
+    external: true

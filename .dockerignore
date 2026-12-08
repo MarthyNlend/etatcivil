@@ -1,0 +1,21 @@
+# Seul le code d'exécution entre dans l'image : ni données, ni secrets, ni outillage.
+.git
+.venv
+venv
+instance
+sauvegardes
+tests
+docs
+exemples
+htmlcov
+.coverage
+**/__pycache__
+**/*.py[cod]
+*.pem
+*.key
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+deploiement/*.md
