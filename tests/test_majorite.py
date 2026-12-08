@@ -129,7 +129,8 @@ class TestSeuilParametrable(BaseMajorite):
         from app import create_app
         os.environ["AGE_MAJORITE"] = "21"
         try:
-            app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": "t"})
+            app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": "t",
+                              "LOG_DIR": self.app.config["LOG_DIR"]})
         finally:
             del os.environ["AGE_MAJORITE"]
         self.assertEqual(app.config["AGE_MAJORITE"], 21)

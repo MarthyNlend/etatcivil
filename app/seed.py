@@ -12,7 +12,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 from .extensions import db
-from .models import (Acte, ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau, Demande,
+from .models import (Acte, ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau,
                      DemandeMariage, DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent,
                      EtatMariage, Justificatif, Mariage, Permission, Personne, RegimeMatrimonial,
                      RendezVous, Sexe, StatutDemande, StatutJustificatif, StatutRdv,
@@ -100,7 +100,8 @@ def seed():
     jean_pierre = personne("MBARGA", "Jean-Pierre", M, date(1988, 2, 8), "Yaoundé", "109876543")
     chantal = personne("EBAH", "Chantal", F, date(1990, 11, 25), "Kribi", "114477885")
     lea = personne("NGO BAYIHA", "Léa", F, date(2019, 6, 11), "Douala", pere=samuel, mere=marie)
-    paul = personne("NGO BAYIHA", "Paul Étienne", M, today - timedelta(days=29), "Hôpital Laquintinie, Douala", mere=marie)
+    paul = personne("NGO BAYIHA", "Paul Étienne", M, today - timedelta(days=29), "Hôpital Laquintinie, Douala",
+                    mere=marie)
     ibrahim = personne("MOUSSA", "Ibrahim", M, date(1975, 4, 12), "Garoua", "100223344")
     aicha = personne("BELLO", "Aïcha", F, date(1980, 1, 9), "Garoua", "100555101")
     fatima = personne("HAMADOU", "Fatima", F, date(1984, 6, 30), "Maroua", "100555102")
@@ -119,9 +120,9 @@ def seed():
                                  personne=sandrine, disponible=True))
 
     c_marie = citoyen("CIT-48213", marie, "+237 6 77 12 34 56", "mc.ngobayiha@mail.cm")
-    c_jp = citoyen("CIT-30571", jean_pierre, "+237 6 99 01 02 03", "jp.mbarga@mail.cm")
-    c_chantal = citoyen("CIT-61004", chantal, "+237 6 55 44 33 22", "chantal.ebah@mail.cm")
-    c_ibrahim = citoyen("CIT-82001", ibrahim, "+237 6 70 11 22 33", "ibrahim.moussa@mail.cm")
+    citoyen("CIT-30571", jean_pierre, "+237 6 99 01 02 03", "jp.mbarga@mail.cm")
+    citoyen("CIT-61004", chantal, "+237 6 55 44 33 22", "chantal.ebah@mail.cm")
+    citoyen("CIT-82001", ibrahim, "+237 6 70 11 22 33", "ibrahim.moussa@mail.cm")
     c_kevin = citoyen("CIT-77001", kevin, "+237 6 71 22 33 44", "kevin.tchouni@mail.cm")
     c_rose = citoyen("CIT-40118", rose, "+237 6 72 33 44 55", "rose.atangana@mail.cm")
     c_herve = citoyen("CIT-60812", herve, "+237 6 73 44 55 66", "herve.nkoulou@mail.cm")
@@ -139,7 +140,7 @@ def seed():
 
     m_marie = mariage("AM-2018-001207", samuel, marie, date(2018, 7, 14), RegimeMatrimonial.MONOGAMIE,
                       EtatMariage.DISSOUS_DIVORCE, date(2023, 9, 12))
-    m_jp = mariage("AM-2015-000832", jean_pierre, chantal, date(2015, 4, 11), RegimeMatrimonial.MONOGAMIE)
+    mariage("AM-2015-000832", jean_pierre, chantal, date(2015, 4, 11), RegimeMatrimonial.MONOGAMIE)
     mariage("AM-2004-000311", ibrahim, aicha, date(2004, 2, 21), RegimeMatrimonial.POLYGAMIE)
     mariage("AM-2009-000677", ibrahim, fatima, date(2009, 8, 15), RegimeMatrimonial.POLYGAMIE)
     mariage("AM-2014-000451", ibrahim, zeinab, date(2014, 12, 6), RegimeMatrimonial.POLYGAMIE)

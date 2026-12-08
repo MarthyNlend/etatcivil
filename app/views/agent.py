@@ -1,18 +1,15 @@
 """Espace de l'agent d'état civil : demandes (BF5), rendez-vous (BF4), justificatifs (BF8)."""
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request,
                    send_from_directory, url_for)
-from sqlalchemy import or_
-
 from ..extensions import db
-from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMariage, DemandeNaissance,
-                      Justificatif, Mariage, Personne, PERMISSION_VALIDER_JUSTIFICATIF,
+from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, Justificatif, PERMISSION_VALIDER_JUSTIFICATIF,
                       Rattachement, RendezVous, StatutDemande, StatutJustificatif, StatutRattachement,
                       StatutRdv)
 from ..security import role_requis, utilisateur_courant
-from ..services import (ErreurMetier, actualiser_actes_apres_justificatif, ecrire_pdf, journaliser, notifier, ouvrir_creneaux, rejeter_demande,
-                        rendre_disponible, valider_dossier, verifier_formalites)
+from ..services import (ErreurMetier, actualiser_actes_apres_justificatif, journaliser, notifier, ouvrir_creneaux,
+                        rejeter_demande, rendre_disponible, valider_dossier, verifier_formalites)
 from ..utils import parse_date, parse_heure, texte
 
 bp = Blueprint("agent", __name__)
@@ -221,6 +218,7 @@ def dissolutions():
     liste = Justificatif.query.order_by(Justificatif.date_depot.desc()).all()
     if q:
         bas = q.casefold().replace(" ", "")
+
         def correspond(j):
             champs = [j.mariage.numero, j.mariage.epoux.nom_complet, j.mariage.epouse.nom_complet,
                       j.mariage.epoux.numero_cni or "", j.mariage.epouse.numero_cni or ""]
@@ -252,7 +250,8 @@ def justificatif_traiter(justificatif_id):
             for m in dissous:
                 for personne in m.conjoints:
                     notifier(personne.compte, "Mariage dissous",
-                             f"Le mariage {m.numero} est {m.etat.value.lower()} : la situation matrimoniale est mise à jour.",
+                             f"Le mariage {m.numero} est {m.etat.value.lower()} : "
+                             "la situation matrimoniale est mise à jour.",
                              "INFO", url_for("citoyen.situation"))
             message = "Justificatif validé : le mariage est dissous et les conjoints sont libérés du blocage."
         elif decision == "rejeter":

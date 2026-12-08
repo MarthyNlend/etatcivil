@@ -111,7 +111,7 @@ def _titre_section(c, y, texte, x=MARGE, largeur=UTILE):
 
 def _tableau(c, x, y, largeur, lignes, col_label=0.36):
     """Tableau « libellé / valeur » ; retourne l'ordonnée sous le tableau."""
-    donnees = [[_p(l, ST_LABEL), _p(v if v not in (None, "") else "—", ST_VALEUR)] for l, v in lignes]
+    donnees = [[_p(libelle, ST_LABEL), _p(v if v not in (None, "") else "—", ST_VALEUR)] for libelle, v in lignes]
     t = Table(donnees, colWidths=[largeur * col_label, largeur * (1 - col_label)])
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (0, -1), FOND_LABEL),

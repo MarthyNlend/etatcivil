@@ -11,7 +11,9 @@ def creer_app_test(csrf=False):
     app = create_app({
         "TESTING": True, "CSRF_ACTIF": csrf, "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "UPLOAD_DIR": dossier + "/justificatifs", "ACTES_DIR": dossier + "/actes",
-        "OUTBOX_DIR": dossier + "/outbox", "SIGNATURE_CLE": dossier + "/cle_signature.pem", "SECRET_KEY": "test", "HASH_METHODE": "pbkdf2:sha256:1000",
+        "OUTBOX_DIR": dossier + "/outbox", "SIGNATURE_CLE": dossier + "/cle_signature.pem",
+        "LOG_DIR": dossier + "/logs",
+        "SECRET_KEY": "test", "HASH_METHODE": "pbkdf2:sha256:1000",
     })
     with app.app_context():
         db.create_all()

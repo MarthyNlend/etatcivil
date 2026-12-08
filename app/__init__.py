@@ -5,10 +5,11 @@ Trois espaces : citoyen, agent d'état civil, super administrateur.
 import os
 from pathlib import Path
 
-from flask import Flask, render_template, request
+from flask import render_template
 from werkzeug.exceptions import Forbidden
 
 from . import utils
+from .journalisation import Application, configurer_journalisation
 from .extensions import db
 from .security import csrf_token, utilisateur_courant, verifier_csrf
 
@@ -38,12 +39,15 @@ def _seuil_majorite_valide(valeur):
 
 
 def create_app(config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    app = Application(__name__, instance_relative_config=True)
     instance = Path(app.instance_path)
     instance.mkdir(parents=True, exist_ok=True)
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "cle-de-developpement-a-changer-en-production"),
         SQLALCHEMY_DATABASE_URI="sqlite:///" + (instance / "etatcivil.db").as_posix(),
+        # Messages d'erreur SQL sans les valeurs des paramètres (aucune donnée personnelle dans les journaux)
+        SQLALCHEMY_ENGINE_OPTIONS={"hide_parameters": True},
+        LOG_DIR=os.environ.get("LOG_DIR", str(instance / "logs")),   # journaux applicatifs (3.12)
         MAX_CONTENT_LENGTH=6 * 1024 * 1024,
         UPLOAD_DIR=str(instance / "justificatifs"),   # stockage protégé, hors du dossier static
         ACTES_DIR=str(instance / "actes"),
@@ -61,6 +65,8 @@ def create_app(config=None):
     if config:
         app.config.update(config)
     app.config["AGE_MAJORITE"] = _seuil_majorite_valide(app.config["AGE_MAJORITE"])
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"].setdefault("hide_parameters", True)
+    configurer_journalisation(app)
 
     db.init_app(app)
     from . import models  # noqa: F401  (enregistre les tables)
@@ -114,5 +120,12 @@ def create_app(config=None):
     def erreur_413(e):
         return render_template("erreur.html", code=413, titre="Fichier trop volumineux",
                                message="Le fichier dépasse la taille maximale autorisée (5 Mo)."), 413
+
+    @app.errorhandler(500)
+    def erreur_500(e):
+        # L'erreur est déjà journalisée (Application.log_exception) ; l'utilisateur ne voit aucun détail technique.
+        return render_template("erreur.html", code=500, titre="Erreur interne",
+                               message="Une erreur inattendue s'est produite. Réessayez dans quelques instants ; "
+                                       "si le problème persiste, signalez-le au centre d'état civil."), 500
 
     return app

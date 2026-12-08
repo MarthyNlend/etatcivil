@@ -175,6 +175,21 @@ python -m coverage run -m unittest discover -s tests
 python -m coverage report
 ```
 
+## Qualité et exploitation (cahier des charges, 3.11 et 3.12)
+
+```bash
+python -m flake8                       # style PEP 8 ; convention du projet : 120 caractères (setup.cfg)
+pip-audit -r requirements.txt          # vulnérabilités connues des dépendances, avant chaque livraison
+```
+
+- **Dépendances figées** : `requirements.txt` fixe la version exacte de chaque paquet, dépendances indirectes
+  comprises ; `requirements-dev.txt` ajoute les outils de recette (coverage, flake8, pip-audit).
+- **Journaux applicatifs** : `instance/logs/application.log` (rotation : 5 fichiers de 1 Mo), niveau
+  avertissement et erreur. Une erreur du serveur y est décrite par la méthode, le nom de la vue, le numéro
+  interne de l'utilisateur et la pile d'appels, **sans** chemin complet, chaîne de requête, contenu de formulaire
+  ni identifiant ; les paramètres SQL sont masqués. L'utilisateur voit une page 500 sans détail technique.
+  Variable `LOG_DIR` pour changer de dossier. Ces journaux techniques sont distincts des journaux métier (RG12).
+
 ## Sécurité et configuration
 
 Mots de passe hachés (jamais stockés en clair), jeton CSRF sur tous les formulaires, cookies de session `HttpOnly`,

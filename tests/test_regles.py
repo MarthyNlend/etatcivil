@@ -9,7 +9,7 @@ from app.extensions import db
 from app.models import (Citoyen, Demande, DemandeMariage, EntreeJournal, EntreeJournalAgent,
                         EtatMariage, Justificatif, Mariage, Personne, StatutCompte, StatutDemande,
                         StatutJustificatif, Utilisateur)
-from app.services import (valider_dossier, verifier_formalites, rendre_disponible)
+from app.services import valider_dossier, verifier_formalites
 from tests.outils import connecter, creer_app_test
 
 TODAY = date.today().isoformat()
@@ -185,7 +185,8 @@ class TestJustificatifs(BaseTest):                                              
         self.assertEqual(connecter(self.app.test_client(), "CIT-61004", "Citoyen@2026")
                          .get_data(as_text=True).count("inactif") > 0, True)
         jp = Personne.query.filter_by(numero_cni="109876543").one()
-        self.assertTrue(jp.peut_se_marier(__import__("app.models", fromlist=["x"]).RegimeMatrimonial.MONOGAMIE)[0])  # libéré
+        from app.models import RegimeMatrimonial
+        self.assertTrue(jp.peut_se_marier(RegimeMatrimonial.MONOGAMIE)[0])  # libéré
         journal = EntreeJournalAgent.query.filter_by(action="JUSTIFICATIF_VALIDE").count()
         self.assertEqual(journal, 1)
 
@@ -193,13 +194,15 @@ class TestJustificatifs(BaseTest):                                              
         m = self.mariage_jp()
         self.deposer(self.citoyen("CIT-61004"), m, "DIVORCE")
         j = Justificatif.query.filter_by(mariage_id=m.id).one()
-        self.agent().post(f"/agent/justificatifs/{j.id}/traiter", data={"decision": "valider", "original_verifie": "on"})
+        self.agent().post(f"/agent/justificatifs/{j.id}/traiter",
+                          data={"decision": "valider", "original_verifie": "on"})
         db.session.expire_all()
         self.assertEqual(self.mariage_jp().etat, EtatMariage.DISSOUS_DIVORCE)
         self.assertEqual(Personne.query.filter_by(numero_cni="114477885").one().compte.statut, StatutCompte.ACTIF)
         from app.models import RegimeMatrimonial
         for cni in ("109876543", "114477885"):
-            self.assertTrue(Personne.query.filter_by(numero_cni=cni).one().peut_se_marier(RegimeMatrimonial.MONOGAMIE)[0])
+            personne = Personne.query.filter_by(numero_cni=cni).one()
+            self.assertTrue(personne.peut_se_marier(RegimeMatrimonial.MONOGAMIE)[0])
 
     def test_rg11_agent_sans_permission_ne_peut_pas_valider(self):
         m = self.mariage_jp()

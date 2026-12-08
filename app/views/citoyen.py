@@ -1,14 +1,13 @@
 """Espace citoyen : demandes (BF2, BF3), rendez-vous (BF4), actes (BF6),
 situation matrimoniale et justificatifs (BF7, BF8)."""
 import calendar
-import os
-from datetime import date, datetime, time
+from datetime import date, datetime
 
 from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template,
                    request, send_from_directory, url_for)
 
 from ..extensions import db
-from ..models import (Acte, ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau, Demande,
+from ..models import (Acte, AgentEtatCivil, Citoyen, Creneau, Demande,
                       DemandeMariage, DemandeNaissance, Justificatif, Mariage, Personne,
                       RegimeMatrimonial, RendezVous, Sexe, StatutDemande, StatutJustificatif,
                       StatutRdv, TypeJustificatif, AGE_MINIMAL_MARIAGE)
@@ -163,7 +162,8 @@ def _parent_depuis_form(form, prefixe, sexe, obligatoire):
 
 def _valeurs_naissance_par_defaut(u):
     p = u.personne
-    valeurs = {"parent_moi": "1", "centre": CENTRE_PAR_DEFAUT, "declarant_lien": "Père" if p.sexe == Sexe.MASCULIN else "Mère"}
+    valeurs = {"parent_moi": "1", "centre": CENTRE_PAR_DEFAUT,
+               "declarant_lien": "Père" if p.sexe == Sexe.MASCULIN else "Mère"}
     prefixe = "pere" if p.sexe == Sexe.MASCULIN else "mere"
     valeurs.update({f"{prefixe}_nom": p.nom, f"{prefixe}_prenoms": p.prenoms,
                     f"{prefixe}_date": p.date_naissance.isoformat(), f"{prefixe}_lieu": p.lieu_naissance,
@@ -207,7 +207,8 @@ def _creer_demande_naissance(u, form):
     heure = parse_heure(form.get("enfant_heure"))
     lieu = texte(form.get("enfant_lieu"), 120)
     if not (nom and prenoms and lieu) or sexe_code not in ("M", "F") or date_n is None or heure is None:
-        raise ErreurMetier("Renseignez le nom, les prénoms, le sexe, la date, l'heure et le lieu de naissance de l'enfant.")
+        raise ErreurMetier("Renseignez le nom, les prénoms, le sexe, la date, l'heure et le lieu de naissance "
+                           "de l'enfant.")
     if date_n > date.today():
         raise ErreurMetier("La date de naissance de l'enfant ne peut pas être dans le futur.")
     lien = form.get("declarant_lien", "")
@@ -220,7 +221,8 @@ def _creer_demande_naissance(u, form):
 
     moi_parent = bool(form.get("parent_moi"))
     if moi_parent:
-        pere = u.personne if u.personne.sexe == Sexe.MASCULIN else _parent_depuis_form(form, "pere", Sexe.MASCULIN, False)
+        pere = (u.personne if u.personne.sexe == Sexe.MASCULIN
+                else _parent_depuis_form(form, "pere", Sexe.MASCULIN, False))
         mere = u.personne if u.personne.sexe == Sexe.FEMININ else _parent_depuis_form(form, "mere", Sexe.FEMININ, True)
     else:
         pere = _parent_depuis_form(form, "pere", Sexe.MASCULIN, False)
@@ -376,7 +378,7 @@ def prendre_rdv():
             flash("Choisissez un créneau.", "erreur")
             return redirect(url_for("citoyen.prendre_rdv", demande=demande.id))
         try:
-            rdv = prendre_rendez_vous(demande, creneau)
+            prendre_rendez_vous(demande, creneau)
             db.session.commit()
             flash(f"Rendez-vous confirmé le {creneau.date:%d/%m/%Y} à {creneau.heure_debut:%H:%M}.", "ok")
             return redirect(url_for("citoyen.demande_detail", demande_id=demande.id))

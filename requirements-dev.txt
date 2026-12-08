@@ -1,3 +1,5 @@
-# Outils de développement et de recette (non nécessaires à l'exécution)
+# Outils de développement et de recette (non nécessaires à l'exécution), versions figées
 -r requirements.txt
-coverage>=7.4
+coverage==7.18.0     # couverture des tests (objectif 80 %, voir .coveragerc)
+flake8==7.5.0        # style PEP 8 (voir setup.cfg)
+pip-audit==2.10.1    # audit des vulnérabilités avant livraison

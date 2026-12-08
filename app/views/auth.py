@@ -4,7 +4,7 @@ import re
 import secrets
 from datetime import date
 
-from flask import (Blueprint, Response, current_app, flash, redirect, render_template, request,
+from flask import (Blueprint, Response, flash, redirect, render_template, request,
                    session, url_for)
 
 from ..extensions import db
@@ -16,9 +16,14 @@ from ..utils import cni_valide, meme_nom, nettoyer_cni, parse_date, texte
 
 bp = Blueprint("auth", __name__)
 
+# Les 8 comptes du README (cahier des charges, 3.10), dans le même ordre ; tests/test_exploitation.py vérifie
+# qu'ils concordent et qu'ils permettent tous de se connecter.
 COMPTES_DEMO = [
     ("Citoyenne", "CIT-48213", "Citoyen@2026", "Marie Claire Ngo Bayiha"),
     ("Citoyen bloqué (RG5)", "CIT-30571", "Citoyen@2026", "Jean-Pierre Mbarga"),
+    ("Citoyenne mariée (RG6)", "CIT-61004", "Citoyen@2026", "Chantal Ebah"),
+    ("Citoyen polygame (RG7)", "CIT-82001", "Citoyen@2026", "Ibrahim Moussa"),
+    ("Citoyen libre", "CIT-77001", "Citoyen@2026", "Kevin Tchouni"),
     ("Agent autorisé", "AGT-2041", "Agent@2026", "Thomas Ewane"),
     ("Agent sans permission", "AGT-2057", "Agent@2026", "Nadine Fouda"),
     ("Super administrateur", "ADM-0001", "Admin@2026", "Paul Essomba"),

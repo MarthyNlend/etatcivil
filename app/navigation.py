@@ -61,6 +61,10 @@ def contexte_navigation(user):
     else:
         laterale, bas, espace = [], [], ""
     chemin = request.path
-    marquer = lambda liste: [{"libelle": l, "url": u, "icone": i, "actif": _active(p, chemin)} for l, u, i, p in liste]
+
+    def marquer(liste):
+        return [{"libelle": libelle, "url": url, "icone": icone, "actif": _active(prefixe, chemin)}
+                for libelle, url, icone, prefixe in liste]
+
     return {"bureau": not isinstance(user, Citoyen), "nav_laterale": marquer(laterale), "nav_bas": marquer(bas),
             "non_lues": Notification.non_lues(user), "nom_espace": espace}

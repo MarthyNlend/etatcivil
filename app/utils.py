@@ -1,6 +1,6 @@
 """Fonctions utilitaires : conversions, validations de saisie, filtres d'affichage."""
 import re
-from datetime import date, datetime, time
+from datetime import datetime
 
 JOURS = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."]
 JOURS_LONGS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
@@ -70,7 +70,8 @@ def texte(valeur, maxi=120):
 
 
 def meme_nom(a, b):
-    norm = lambda s: re.sub(r"\s+", " ", (s or "")).strip().casefold()
+    def norm(s):
+        return re.sub(r"\s+", " ", (s or "")).strip().casefold()
     return norm(a) == norm(b)
 
 

@@ -8,8 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from app.extensions import db
-from app.models import (AgentEtatCivil, Citoyen, Demande, DemandeNaissance, Justificatif, Mariage,
-                        Notification, StatutDemande, Utilisateur)
+from app.models import AgentEtatCivil, Citoyen, Demande, DemandeNaissance, Mariage, Notification
 from app.services import rendre_disponible, valider_dossier, verifier_formalites
 from tests.test_regles import BaseTest
 
@@ -140,8 +139,9 @@ class TestNotifications(BaseTest):
             "reference_piece": "REF-1", "fichier": (io.BytesIO(b"%PDF-1.4 test"), "piece.pdf")})
         thomas = AgentEtatCivil.query.filter_by(login="AGT-2041").one()
         nadine = AgentEtatCivil.query.filter_by(login="AGT-2057").one()
-        self.assertEqual(Notification.query.filter_by(destinataire_id=thomas.id, titre="Justificatif à examiner").count(), 1)
-        self.assertEqual(Notification.query.filter_by(destinataire_id=nadine.id, titre="Justificatif à examiner").count(), 0)
+        a_examiner = Notification.query.filter_by(titre="Justificatif à examiner")
+        self.assertEqual(a_examiner.filter_by(destinataire_id=thomas.id).count(), 1)
+        self.assertEqual(a_examiner.filter_by(destinataire_id=nadine.id).count(), 0)
 
     def test_centre_de_notifications_et_pastille(self):
         moi = self.citoyen_obj()

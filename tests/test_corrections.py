@@ -5,16 +5,15 @@ import os
 import sqlite3
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from app import create_app
 from app.extensions import db
 from app.models import (Acte, AgentEtatCivil, Citoyen, Demande, DemandeMariage, EtatMariage,
-                        Justificatif, Mariage, Personne, StatutDemande, TypeJustificatif, Utilisateur)
+                        Justificatif, Mariage, Personne, StatutDemande, TypeJustificatif)
 from app.pdf import url_verification
 from app.services import generer_numero_acte, generer_reference_demande, valider_dossier
 from app.utils import ErreurMetier
-from tests.outils import connecter
 from tests.test_regles import (BaseTest, CHANTAL, IBRAHIM, JEAN_PIERRE, KEVIN, MARIE, ROSE,
                                donnees_mariage)
 
@@ -193,7 +192,7 @@ class TestMiseANiveauDuSchema(unittest.TestCase):
             "TESTING": True, "CSRF_ACTIF": False, "SECRET_KEY": "test", "HASH_METHODE": "pbkdf2:sha256:1000",
             "SQLALCHEMY_DATABASE_URI": "sqlite:///" + self.chemin,
             "UPLOAD_DIR": self.dossier + "/j", "ACTES_DIR": self.dossier + "/a", "OUTBOX_DIR": self.dossier + "/o",
-            "SIGNATURE_CLE": self.dossier + "/cle.pem",
+            "SIGNATURE_CLE": self.dossier + "/cle.pem", "LOG_DIR": self.dossier + "/logs",
         })
         with app.app_context():
             db.engine.dispose()

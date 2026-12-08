@@ -3,8 +3,7 @@ import re
 import unittest
 
 from app.extensions import db
-from app.models import (Citoyen, EntreeJournalAgent, Personne, Rattachement, StatutRattachement,
-                        Utilisateur)
+from app.models import Citoyen, EntreeJournalAgent, Personne, Rattachement, StatutRattachement
 from tests.outils import connecter, creer_app_test
 
 BASE = {"nom": "NKOU", "prenoms": "Sandrine", "sexe": "F", "date_naissance": "1998-09-09",

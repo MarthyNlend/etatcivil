@@ -8,9 +8,9 @@ from sqlalchemy import func
 
 from .extensions import db
 from .models import (
-    ActeMariage, ActeNaissance, AgentEtatCivil, Compteur, Creneau, Demande, DemandeMariage,
+    ActeMariage, ActeNaissance, AgentEtatCivil, Compteur, Creneau, Demande,
     DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent, EtatMariage, Mariage, Notification,
-    PERMISSION_VALIDER_JUSTIFICATIF, Personne, RendezVous, Sexe, StatutDemande, StatutRdv,
+    PERMISSION_VALIDER_JUSTIFICATIF, Personne, RendezVous, StatutDemande, StatutRdv,
 )
 from .utils import ErreurFichier, ErreurMetier, meme_nom
 
