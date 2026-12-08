@@ -155,7 +155,8 @@ class TestConfirmationParAgent(BaseRattachement):
 
 
 class TestParent(unittest.TestCase):
-    def test_le_parent_voit_toujours_l_acte_de_ses_enfants(self):
+    def test_le_parent_voit_l_acte_de_son_enfant_mineur(self):
+        """RG3 : seulement tant que l'enfant est mineur (fin de l'accès : tests/test_majorite.py)."""
         app = creer_app_test()
         c = app.test_client()
         connecter(c, "CIT-48213", "Citoyen@2026")

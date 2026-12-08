@@ -11,7 +11,7 @@ from ..extensions import db
 from ..models import (Acte, ActeMariage, ActeNaissance, Citoyen, Creneau, Demande,
                       DemandeMariage, DemandeNaissance, Justificatif, Mariage, Personne,
                       RegimeMatrimonial, RendezVous, Sexe, StatutDemande, StatutJustificatif,
-                      StatutRdv, TypeJustificatif, AGE_MINIMAL)
+                      StatutRdv, TypeJustificatif, AGE_MINIMAL_MARIAGE)
 from ..security import role_requis, utilisateur_courant
 from ..services import (annuler_rendez_vous, enregistrer_fichier, generer_reference_demande,
                         obtenir_ou_creer_personne, prendre_rendez_vous)
@@ -68,7 +68,8 @@ def accueil():
                            RendezVous.statut.in_([StatutRdv.PLANIFIE, StatutRdv.CONFIRME])).count())
     return render_template("citoyen/accueil.html", demandes=demandes, prochain=_prochain_rdv(u),
                            en_cours=sum(1 for d in toutes if not d.est_terminee), nb_rdv=rdv_a_venir,
-                           nb_actes=len(Acte.trouver_actes_disponibles(u, inclure_enfants=True)))
+                           nb_actes=len(Acte.trouver_actes_disponibles(u))
+                           + len(Acte.trouver_actes_disponibles(u, inclure_enfants=True)))
 
 
 def _prochain_rdv(u):
@@ -315,9 +316,9 @@ def _creer_demande_mariage(u, form):
     if centre not in CENTRES:
         raise ErreurMetier("Centre d'état civil invalide.")
     for personne in (epoux, epouse):
-        if personne.age_au(date_c) < AGE_MINIMAL:
-            raise ErreurMetier(f"{personne.nom_complet} n'aura pas {AGE_MINIMAL} ans à la date de célébration : "
-                               f"chaque futur époux doit avoir au moins {AGE_MINIMAL} ans.")
+        if personne.age_au(date_c) < AGE_MINIMAL_MARIAGE:
+            raise ErreurMetier(f"{personne.nom_complet} n'aura pas {AGE_MINIMAL_MARIAGE} ans à la date de "
+                               f"célébration : chaque futur époux doit avoir au moins {AGE_MINIMAL_MARIAGE} ans.")
 
     # Contrôle automatique de la situation matrimoniale avant l'enregistrement (RG5 à RG8)
     for personne in (epoux, epouse):
@@ -445,7 +446,8 @@ def actes():
     liste = mes_actes if onglet == "moi" else actes_enfants
     liste = sorted(liste, key=lambda a: a.date_etablissement, reverse=True)
     return render_template("citoyen/actes.html", liste=liste, onglet=onglet,
-                           nb_moi=len(mes_actes), nb_enfants=len(actes_enfants))
+                           nb_moi=len(mes_actes), nb_enfants=len(actes_enfants),
+                           enfants_majeurs=u.personne.enfants_majeurs() if onglet == "enfants" else [])
 
 
 def _acte_autorise(acte_id):
@@ -453,7 +455,7 @@ def _acte_autorise(acte_id):
     if acte is None or not acte.disponible:
         abort(404)
     if not acte.concerne(_moi()):
-        abort(403)                    # RG3 : un citoyen ne consulte pas les actes des autres
+        abort(403)                    # RG3 : ni les actes des autres, ni ceux d'un enfant devenu majeur
     return acte
 
 

@@ -48,10 +48,16 @@ liste et détail des demandes de l'agent (`/agent/demandes?sel=<id>`, maquettes 
 ## Comment une personne consulte son propre acte
 
 - **Enfant mineur** : il n'a pas de compte. Ses parents consultent et téléchargent son acte depuis leur compte, onglet
-  *Mes actes › Mes enfants* (RG3 : « les actes de ses enfants »).
+  *Mes actes › Mes enfants* (accès **PARENT**, RG3 : « tant que l'enfant est mineur »). La carte de l'acte indique la
+  date de fin de cet accès.
+- **À la majorité** (seuil `AGE_MAJORITE`, 18 ans par défaut), l'accès PARENT cesse : l'acte disparaît du compte
+  des parents (403 « Accès refusé » par adresse directe) et un encadré leur explique pourquoi. Dès que l'identité est
+  liée à un compte, l'accès PARENT est désactivé **définitivement**, même si le seuil est relevé ensuite (RG13).
 - **Adulte** : il crée son compte avec sa CNI et renseigne le **nom de sa mère**. Si l'application retrouve un dossier
   correspondant (mêmes nom, prénoms, date et lieu de naissance, personne majeure, dossier sans compte, même nom de mère),
   le compte est créé avec un **rattachement « en attente »**.
+- **Accès TITULAIRE** : une fois le rattachement confirmé, le citoyen retrouve ses actes existants, sans doublon de
+  personne ni nouvelle demande (RG13).
 - **Confirmation par un agent** : le citoyen se présente au guichet avec sa **CNI originale**. L'agent ouvre
   *Rattachements*, compare, coche « J'ai vérifié la CNI originale » puis confirme (la CNI est alors attribuée au dossier
   et les actes apparaissent) ou refuse avec un motif (le dossier reste intact, le compte devient un compte ordinaire).
@@ -168,7 +174,9 @@ contrôle des rôles sur chaque route, fichiers déposés contrôlés (extension
 aléatoire hors du dossier public, accès aux actes limité aux personnes concernées.
 
 Variables d'environnement : `SECRET_KEY` (obligatoire en production), `DEMO_MODE=0` (désactive les données et
-l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse encodée dans le QR code des actes), `SIGNATURE_CLE` (clé privée Ed25519
+l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse encodée dans le QR code des actes), `AGE_MAJORITE` (seuil de majorité en années, 18 par défaut : inscription, rattachement et fin de l'accès
+parental ; une valeur non entière ou nulle est refusée au démarrage ; l'âge minimal du mariage reste fixé à 18 ans),
+`SIGNATURE_CLE` (clé privée Ed25519
 de signature des actes ; par défaut `instance/cle_signature.pem`, créée au premier lancement avec les droits
 0600). **La clé privée ne doit jamais être versionnée** (`instance/` et `*.pem` sont ignorés par Git) ; la
 perdre rend les signatures existantes invérifiables, il faut donc la sauvegarder.

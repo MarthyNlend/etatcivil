@@ -8,7 +8,7 @@ from flask import (Blueprint, Response, current_app, flash, redirect, render_tem
                    session, url_for)
 
 from ..extensions import db
-from ..models import AGE_MINIMAL, Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur
+from ..models import Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur, seuil_majorite
 from ..security import page_accueil_pour, utilisateur_courant
 from ..services import envoyer_email_simule
 from ..signature import cle_publique_pem, verifier_acte
@@ -83,8 +83,7 @@ def retrouver_dossier_existant(donnees, naissance, sexe):
     personne majeure, aucun compte existant, et nom de la mère identique à celui du dossier."""
     if not donnees["nom_mere"]:
         return None
-    majeur = (date.today() - naissance).days >= 18 * 365.25
-    if not majeur:
+    if not Personne(date_naissance=naissance).est_majeur():     # seuil paramétrable (RG13)
         return None
     candidats = Personne.query.filter(Personne.numero_cni.is_(None), Personne.sexe == sexe,
                                       Personne.date_naissance == naissance).all()
@@ -118,8 +117,8 @@ def _lire_inscription(form):
     naissance = parse_date(donnees["date_naissance"])
     if naissance is None or naissance > date.today():
         erreurs["date_naissance"] = "Indiquez une date de naissance valide."
-    elif Personne(date_naissance=naissance).age_au(date.today()) < AGE_MINIMAL:
-        erreurs["date_naissance"] = (f"Il faut avoir au moins {AGE_MINIMAL} ans pour créer un compte. "
+    elif not Personne(date_naissance=naissance).est_majeur():
+        erreurs["date_naissance"] = (f"Il faut avoir au moins {seuil_majorite()} ans pour créer un compte. "
                                      "L'acte d'un enfant mineur se consulte depuis le compte de ses parents.")
     if not donnees["lieu_naissance"]:
         erreurs["lieu_naissance"] = "Indiquez votre lieu de naissance."

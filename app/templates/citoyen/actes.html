@@ -23,6 +23,7 @@
       {{ badge('ACTE_DISPONIBLE', 'Disponible') }}
       {% if a.type == 'mariage' %}{{ badge(a.mariage.etat) }}{% endif %}
       {% if a.type == 'naissance' and a.personne.est_decede %}{{ badge('INFO', 'Décédé(e)') }}{% endif %}
+      {% if onglet == 'enfants' %}{{ badge('INFO', 'Accès parental jusqu’au ' ~ (a.personne.date_majorite|date_fr)) }}{% endif %}
     </div>
     <div class="actions">
       <a class="btn secondaire compact" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ i('oeil') }}Voir</a>
@@ -31,8 +32,14 @@
   </article>
 {% endfor %}
 </div>
-{% else %}
+{% elif not enfants_majeurs %}
 <section class="carte">{{ vide('actes', 'Aucun acte disponible pour le moment', "Un acte apparaît ici lorsque l'administration a validé votre dossier et l'a rendu disponible.") }}</section>
 {% endif %}
-<div class="encadre petit bloc-espace-haut">{{ i('cadenas') }} Seuls les actes qui vous concernent et ceux de vos enfants sont visibles ici.</div>
+{% for e in enfants_majeurs %}
+<div class="encadre petit bloc-espace-haut">{{ i('info') }} {{ e.nom_complet }} est {{ 'majeure' if e.sexe.name == 'FEMININ' else 'majeur' }}
+  {%- if e.a_un_compte_titulaire %} et a relié son propre compte{% endif %} : ses actes ne sont plus accessibles
+  depuis votre compte.{% if not e.a_un_compte_titulaire %} {{ 'Elle' if e.sexe.name == 'FEMININ' else 'Il' }} peut créer
+  son compte et le relier à son dossier pour les consulter, sans nouvelle demande.{% endif %}</div>
+{% endfor %}
+<div class="encadre petit bloc-espace-haut">{{ i('cadenas') }} Seuls les actes qui vous concernent et ceux de vos enfants mineurs sont visibles ici.</div>
 {% endblock %}

@@ -100,7 +100,26 @@ STATUT_CLASSE = {
 
 PERMISSION_VALIDER_JUSTIFICATIF = "VALIDER_JUSTIFICATIF"
 MAX_MARIAGES_POLYGAMIE = 4
-AGE_MINIMAL = 18          # inscription et mariage
+AGE_MINIMAL_MARIAGE = 18  # âge minimal de chaque futur époux, distinct du seuil de majorité
+
+# RG3, RG13 : nature du droit d'accès d'un citoyen à un acte
+ACCES_TITULAIRE = "TITULAIRE"   # l'acte concerne le citoyen lui-même (naissance, mariage)
+ACCES_PARENT = "PARENT"         # acte de naissance d'un enfant mineur sans compte titulaire
+
+
+def seuil_majorite():
+    """Seuil de majorité en années, paramétrable par AGE_MAJORITE (18 par défaut)."""
+    return current_app.config.get("AGE_MAJORITE", 18)
+
+
+def date_majorite(date_naissance, seuil=None):
+    """Date à laquelle une personne née le `date_naissance` atteint la majorité.
+    Une personne née un 29 février est majeure le 1er mars des années non bissextiles."""
+    annee = date_naissance.year + (seuil if seuil is not None else seuil_majorite())
+    try:
+        return date_naissance.replace(year=annee)
+    except ValueError:
+        return date(annee, 3, 1)
 
 
 def generer_jeton():
@@ -143,6 +162,30 @@ class Personne(db.Model):
         return (Personne.query
                 .filter(or_(Personne.pere_id == self.id, Personne.mere_id == self.id))
                 .order_by(Personne.date_naissance).all())
+
+    @property
+    def date_majorite(self):
+        return date_majorite(self.date_naissance)
+
+    def est_majeur(self, jour=None):
+        return (jour or date.today()) >= self.date_majorite
+
+    @property
+    def a_un_compte_titulaire(self):
+        """RG13 : l'identité est liée à un compte (inscription directe ou rattachement). L'accès PARENT
+        est alors désactivé définitivement, quel que soit le seuil de majorité en vigueur."""
+        return self.compte is not None
+
+    def est_sous_acces_parental(self):
+        """RG3 : un parent accède aux actes de l'enfant tant que celui-ci est mineur et n'a pas de compte."""
+        return not self.est_majeur() and not self.a_un_compte_titulaire
+
+    def enfants_mineurs(self):
+        return [e for e in self.enfants if e.est_sous_acces_parental()]
+
+    def enfants_majeurs(self):
+        """Enfants dont l'accès est passé au titulaire (majorité atteinte ou compte lié)."""
+        return [e for e in self.enfants if not e.est_sous_acces_parental()]
 
     def mariages(self):
         return (Mariage.query
@@ -478,9 +521,17 @@ class Acte(db.Model):
     def rendre_disponible(self):
         self.disponible = True
 
+    def acces(self, citoyen):
+        """RG3, RG13 : ACCES_TITULAIRE, ACCES_PARENT, ou None si le citoyen n'a aucun droit sur l'acte."""
+        raise NotImplementedError
+
+    def concerne(self, citoyen):
+        return self.acces(citoyen) is not None
+
     @staticmethod
     def trouver_actes_disponibles(citoyen, inclure_enfants=False):
-        """Actes disponibles concernant le citoyen (ou, au besoin, ses enfants)."""
+        """Actes disponibles du citoyen (accès TITULAIRE) ou, avec inclure_enfants, ceux de ses enfants
+        encore sous accès parental (accès PARENT, RG3)."""
         p = citoyen.personne
         if not inclure_enfants:
             resultat = ActeNaissance.query.filter_by(personne_id=p.id, disponible=True).all()
@@ -488,7 +539,7 @@ class Acte(db.Model):
                 if m.acte is not None and m.acte.disponible:
                     resultat.append(m.acte)
             return resultat
-        ids = [e.id for e in p.enfants]
+        ids = [e.id for e in p.enfants_mineurs()]
         if not ids:
             return []
         return ActeNaissance.query.filter(
@@ -505,9 +556,14 @@ class ActeNaissance(Acte):
     def intitule(self):
         return self.personne.nom_complet
 
-    def concerne(self, citoyen):
+    def acces(self, citoyen):
         p = citoyen.personne
-        return self.personne_id == p.id or self.personne_id in [e.id for e in p.enfants]
+        if self.personne_id == p.id:
+            return ACCES_TITULAIRE
+        enfant = self.personne
+        if enfant is not None and p.id in (enfant.pere_id, enfant.mere_id) and enfant.est_sous_acces_parental():
+            return ACCES_PARENT
+        return None
 
 
 class ActeMariage(Acte):
@@ -520,8 +576,8 @@ class ActeMariage(Acte):
     def intitule(self):
         return f"{self.mariage.epoux.nom_complet} et {self.mariage.epouse.nom_complet}"
 
-    def concerne(self, citoyen):
-        return citoyen.personne_id in (self.mariage.epoux_id, self.mariage.epouse_id)
+    def acces(self, citoyen):
+        return ACCES_TITULAIRE if citoyen.personne_id in (self.mariage.epoux_id, self.mariage.epouse_id) else None
 
 
 # ----------------------------------------------------------------------------

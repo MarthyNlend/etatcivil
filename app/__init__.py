@@ -25,6 +25,17 @@ def _messages_serveur(flashs):
     return {"toasts": toasts, "erreurs": erreurs}
 
 
+def _seuil_majorite_valide(valeur):
+    """Le seuil de majorité est paramétrable (RG13) : un entier strictement positif, sinon refus au démarrage."""
+    try:
+        seuil = int(valeur)
+    except (TypeError, ValueError):
+        raise ValueError(f"AGE_MAJORITE doit être un nombre entier d'années (valeur reçue : {valeur!r}).") from None
+    if seuil < 1:
+        raise ValueError(f"AGE_MAJORITE doit être strictement positif (valeur reçue : {seuil}).")
+    return seuil
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     instance = Path(app.instance_path)
@@ -40,12 +51,15 @@ def create_app(config=None):
         BASE_URL=os.environ.get("BASE_URL", "http://127.0.0.1:5000"),   # adresse encodée dans le QR des actes
         # RG14 : clé privée Ed25519 de l'autorité, hors du dépôt (instance/ est ignoré par Git)
         SIGNATURE_CLE=os.environ.get("SIGNATURE_CLE", str(instance / "cle_signature.pem")),
+        # RG3, RG13 : seuil de majorité (inscription, rattachement, fin de l'accès parental)
+        AGE_MAJORITE=os.environ.get("AGE_MAJORITE", "18"),
         CSRF_ACTIF=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
+    app.config["AGE_MAJORITE"] = _seuil_majorite_valide(app.config["AGE_MAJORITE"])
 
     db.init_app(app)
     from . import models  # noqa: F401  (enregistre les tables)
