@@ -18,7 +18,7 @@ les enregistrements existants :
 Une ligne à la fois : le terminal coupe les lignes longues.
 
 ```
-git clone -b williamBranche \
+git clone -b main \
   https://github.com/MarthyNlend/etatcivil.git ~/etatcivil
 ```
 ```
