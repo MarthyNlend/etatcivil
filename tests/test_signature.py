@@ -140,6 +140,26 @@ class TestVerificationRG15(BaseSignature):
         self.falsifier("UPDATE acte SET empreinte_sha256 = :e WHERE id = :id", e=empreinte_du_contenu(a), id=a.id)
         self.assertEqual(verifier_acte(self.acte("AN-2026-000184"))[0], "ALTERE")
 
+    def test_acte_disponible_jamais_signe(self):
+        a = self.acte("AN-2026-000184")
+        self.falsifier("UPDATE acte SET signature = NULL WHERE id = :id", id=a.id)
+        code, html = self.verifier_url(self.acte("AN-2026-000184"))
+        self.assertEqual(code, 200)
+        self.assertIn("Acte altéré", html)
+        self.assertIn("ne porte pas de signature valide", html)
+
+    def test_acte_signe_par_une_autre_cle(self):
+        """Signature valide mais produite par une clé qui n'est pas celle de l'autorité."""
+        from app import signature
+        a = self.acte("AN-2026-000184")
+        self.app.config["SIGNATURE_CLE"] = self.app.config["SIGNATURE_CLE"] + ".autre"
+        signature.signer_acte(a)                        # clé pirate créée et utilisée
+        db.session.commit()
+        self.app.config["SIGNATURE_CLE"] = self.app.config["SIGNATURE_CLE"][:-len(".autre")]
+        resultat, explication = verifier_acte(self.acte("AN-2026-000184"))
+        self.assertEqual(resultat, "ALTERE")
+        self.assertIn("clé de l'autorité", explication)
+
     def test_document_presente_different_de_l_acte_enregistre(self):
         code, html = self.verifier_url(self.acte("AN-2026-000184"), empreinte="0" * 64)
         self.assertEqual(code, 200)

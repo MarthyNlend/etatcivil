@@ -167,6 +167,14 @@ run.py          lancement          reinitialiser.py   remise à zéro de la base
 python -m unittest discover -s tests -v
 ```
 
+Couverture (objectif du cahier des charges : 80 %, branches comprises ; la commande échoue en dessous) :
+
+```bash
+pip install -r requirements-dev.txt
+python -m coverage run -m unittest discover -s tests
+python -m coverage report
+```
+
 ## Sécurité et configuration
 
 Mots de passe hachés (jamais stockés en clair), jeton CSRF sur tous les formulaires, cookies de session `HttpOnly`,

@@ -1,0 +1,3 @@
+# Outils de développement et de recette (non nécessaires à l'exécution)
+-r requirements.txt
+coverage>=7.4

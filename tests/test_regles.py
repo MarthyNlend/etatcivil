@@ -246,7 +246,7 @@ class TestJustificatifs(BaseTest):                                              
         r = self.deposer(c, m, "DIVORCE", b"pas un pdf", "faux.pdf")
         self.assertIn("ne correspond pas", r.get_data(as_text=True))
         r = self.deposer(c, m, "DIVORCE", b"%PDF" + b"0" * (5 * 1024 * 1024 + 10), "gros.pdf")
-        self.assertIn(r.status_code, (200, 413))
+        self.assertIn("taille maximale de 5 Mo", r.get_data(as_text=True))   # bornes : tests/test_parcours.py
         self.assertEqual(Justificatif.query.filter_by(mariage_id=m.id).count(), 0)
 
     def test_un_citoyen_etranger_au_mariage_ne_peut_pas_deposer(self):
