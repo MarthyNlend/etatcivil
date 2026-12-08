@@ -1,12 +1,12 @@
 {% extends "public.html" %}
 {% from "partials/macros.html" import i, csrf %}
 {% block titre %}Connexion{% endblock %}
+{% block intro %}
+<h1>Bonjour,<br>bon retour !</h1>
+<p>Connectez-vous pour suivre vos demandes et télécharger vos actes.</p>
+{% endblock %}
 {% block contenu %}
-<div>
-  <h1>Connexion</h1>
-  <p class="muted">Saisissez l'identifiant et le mot de passe qui vous ont été attribués.</p>
-</div>
-<form method="post" data-valider autocomplete="off">
+<form method="post" class="formulaire-public" data-valider data-ecran-demarrage autocomplete="off">
   {{ csrf() }}
   <div class="champ">
     <label for="login">Identifiant</label>
@@ -23,8 +23,11 @@
   </div>
   <button class="btn bloc" type="submit" data-chargement="Connexion…">Se connecter</button>
 </form>
-<div class="encadre petit">L'application ne gère aucun paiement : les formalités financières se font au service d'état civil.</div>
-<p class="muted centre">Pas encore de compte ? <a href="{{ url_for('auth.inscription') }}">Créer mon compte citoyen</a></p>
+<p class="muted centre petit masque-telephone">Pas encore de compte ? <a class="lien-fort" href="{{ url_for('auth.inscription') }}">Créer mon compte</a></p>
+<div class="seulement-telephone pile">
+  <p class="separateur-texte">Nouveau sur la plateforme ?</p>
+  <a class="btn neutre bloc" href="{{ url_for('auth.inscription') }}">Créer mon compte</a>
+</div>
 
 {% if demo_mode and comptes_demo %}
 <section class="alerte-demo" aria-labelledby="titre-demo">

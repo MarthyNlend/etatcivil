@@ -3,33 +3,41 @@
 {% block titre %}Créer mon compte{% endblock %}
 {%- set e = erreurs or {} %}
 {%- set etape_erreur = 0 if (e.nom or e.prenoms or e.sexe or e.date_naissance or e.lieu_naissance) else (1 if (e.cni or e.nom_mere) else (2 if e else 0)) %}
+{% block lien_tete %}
+<a class="retour-public seulement-telephone" href="{{ url_for('auth.connexion') }}" aria-label="Retour à la connexion">{{ i('retour') }}</a>
+<span class="lien-tete"><span class="masque-telephone">Déjà inscrit ? </span><a href="{{ url_for('auth.connexion') }}">Se connecter</a></span>
+{% endblock %}
+{% block intro %}
+<h1>Créez votre<br class="masque-telephone"> compte</h1>
+<p class="masque-telephone">Quatre étapes courtes. Votre mot de passe sera généré à la fin et affiché une seule fois.</p>
+<div class="entete-etapes" id="entete-etapes">
+  <div class="segments" aria-hidden="true"></div>
+  <p class="etape-ligne"><span class="etape-n"></span> · <span class="etape-titre"></span><span class="etape-suivantes"></span></p>
+</div>
+{% endblock %}
+{% block pied %}Vos données servent uniquement à l'établissement de vos actes d'état civil.{% endblock %}
+{% block art_titre %}Un compte pour toutes vos démarches d'état civil.{% endblock %}
+{% block art_texte %}Pour vous et pour vos enfants : naissance, mariage, rendez-vous et actes en PDF.{% endblock %}
 {% block contenu %}
-<a href="{{ url_for('auth.connexion') }}" class="btn discret compact retour-lien">{{ i('retour') }}Connexion</a>
-<div>
-  <h1>Créer mon compte</h1>
-  <p class="muted">Votre mot de passe sera généré par le système et affiché à la fin.</p>
-</div>
-<div class="stepper-entete stepper-public">
-  <div><p class="etape-n"></p><h2 class="etape-titre"></h2></div>
-</div>
-<div class="progression" aria-hidden="true"><span></span></div>
 {% if e %}
 <div class="resume-erreurs" role="alert"><strong>{{ e|length }} information(s) à corriger</strong>
   <ul>{% for m in e.values() %}<li>{{ m }}</li>{% endfor %}</ul></div>
 {% endif %}
-<form method="post" data-etapes {% if e %}data-etape-initiale="{{ etape_erreur }}"{% endif %}>
+<form method="post" class="formulaire-public" data-etapes data-entete="#entete-etapes" {% if e %}data-etape-initiale="{{ etape_erreur }}"{% endif %}>
   {{ csrf() }}
   <section data-etape data-titre="Votre identité">
     <p class="muted">Telle qu'elle figure sur votre carte nationale d'identité.</p>
+    <div class="grille-public">
     {{ champ('nom', 'Nom', form, attrs='autocomplete="family-name" maxlength="80"', erreur=e.nom) }}
     {{ champ('prenoms', 'Prénoms', form, attrs='autocomplete="given-name" maxlength="120"', erreur=e.prenoms) }}
-    <fieldset class="champ{% if e.sexe %} invalide{% endif %}"><legend>Sexe <span class="obligatoire" aria-hidden="true">*</span></legend>
-      <div class="choix">
-        <label><input type="radio" name="sexe" value="F" required {{ 'checked' if form.get('sexe') == 'F' }}> Féminin</label>
-        <label><input type="radio" name="sexe" value="M" {{ 'checked' if form.get('sexe') == 'M' }}> Masculin</label>
+    <fieldset class="champ pleine-largeur{% if e.sexe %} invalide{% endif %}"><legend>Sexe <span class="obligatoire" aria-hidden="true">*</span></legend>
+      <div class="segment">
+        <label><input type="radio" name="sexe" value="F" required {{ 'checked' if form.get('sexe') == 'F' }}> Femme</label>
+        <label><input type="radio" name="sexe" value="M" {{ 'checked' if form.get('sexe') == 'M' }}> Homme</label>
       </div>{{ erreur_champ('sexe', e.sexe) }}</fieldset>
     {{ champ('date_naissance', 'Date de naissance', form, type='date', aide='Il faut avoir au moins 18 ans.', attrs='autocomplete="bday"', erreur=e.date_naissance) }}
-    {{ champ('lieu_naissance', 'Lieu de naissance', form, attrs='maxlength="120"', erreur=e.lieu_naissance) }}
+    {{ champ('lieu_naissance', 'Lieu de naissance', form, attrs='maxlength="120" placeholder="Ex. : Douala"', erreur=e.lieu_naissance) }}
+    </div>
   </section>
   <section data-etape data-titre="Pièce d'identité" hidden>
     <p class="muted">Votre numéro de CNI identifie votre personne de façon unique dans l'application.</p>

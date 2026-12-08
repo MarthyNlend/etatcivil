@@ -1,0 +1,70 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf %}
+{% block titre %}{{ incident.code }}{% endblock %}
+{% block contenu %}
+<a class="btn discret compact retour-lien" href="{{ url_for('incidents.liste') }}">{{ i('retour') }}Incidents</a>
+<div class="entete-page">
+  <div><h1>{{ incident.code }} · <span class="mono">{{ incident.type_erreur }}</span></h1>
+    <p class="muted sans-marge">{{ incident.libelle_origine }}{% if incident.code_http %} · HTTP {{ incident.code_http }}{% endif %} · {{ incident.point_entree or 'page inconnue' }}</p></div>
+  <span class="pile-badges">{{ badge(incident.badge_gravite, incident.libelle_gravite) }} {{ badge(incident.badge_statut, incident.libelle_statut) }}</span>
+</div>
+
+<div class="deux-col">
+  <section class="carte pile" aria-labelledby="t-resume">
+    <h2 id="t-resume">Résumé</h2>
+    <dl class="definitions">
+      <dt>Message</dt><dd class="bloc-texte">{{ incident.message or '—' }}</dd>
+      <dt>Emplacement</dt><dd class="mono">{{ incident.lieu or '—' }}</dd>
+      <dt>Occurrences</dt><dd><strong>{{ incident.occurrences }}</strong>{% if incident.reouvertures %} · réapparu {{ incident.reouvertures }} fois après résolution{% endif %}</dd>
+      <dt>Première</dt><dd>{{ incident.premiere_occurrence|datetime_fr }}</dd>
+      <dt>Dernière</dt><dd>{{ incident.derniere_occurrence|datetime_fr }}</dd>
+      {% if incident.date_traitement %}<dt>Traité</dt><dd>{{ incident.date_traitement|datetime_fr }}{% if incident.traite_par %} par {{ incident.traite_par.nom_complet }}{% endif %}</dd>{% endif %}
+      {% if incident.note %}<dt>Note</dt><dd class="bloc-texte">{{ incident.note }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <section class="carte pile" aria-labelledby="t-traitement">
+    <h2 id="t-traitement">Traitement</h2>
+    {% if incident.statut == 'OUVERT' %}
+    <form method="post" action="{{ url_for('incidents.traiter', incident_id=incident.id) }}" class="pile">{{ csrf() }}
+      <div class="champ"><label for="note">Note (facultatif)</label>
+        <textarea id="note" name="note" maxlength="500" placeholder="Cause identifiée, correctif livré…"></textarea></div>
+      <button class="btn bloc" type="submit" name="decision" value="resoudre" data-chargement="Enregistrement…">{{ i('ok') }}Marquer comme résolu</button>
+      <button class="btn secondaire bloc" type="submit" name="decision" value="ignorer">Ignorer cet incident</button>
+    </form>
+    <p class="petit muted sans-marge">Un incident résolu qui se reproduit est rouvert automatiquement. Un incident ignoré reste compté, sans alerte.</p>
+    {% else %}
+    <p class="sans-marge">Cet incident est <strong>{{ incident.libelle_statut|lower }}</strong>.</p>
+    <form method="post" action="{{ url_for('incidents.traiter', incident_id=incident.id) }}">{{ csrf() }}
+      <button class="btn secondaire bloc" type="submit" name="decision" value="rouvrir">Rouvrir l'incident</button></form>
+    {% endif %}
+  </section>
+</div>
+
+{% if incident.pile %}
+<section class="carte bloc-espace" aria-labelledby="t-pile">
+  <div class="entete-page sans-marge"><h2 id="t-pile">Pile d'appels (dernière occurrence)</h2>
+    <button type="button" class="btn secondaire compact" data-copier="{{ incident.pile }}">{{ i('copier') }}Copier</button></div>
+  <pre class="pile-appels" tabindex="0">{{ incident.pile }}</pre>
+</section>
+{% endif %}
+
+<section class="bloc-espace" aria-labelledby="t-occ">
+  <h2 id="t-occ">Dernières occurrences</h2>
+  <div class="cadre-tableau">
+  <table class="tableau">
+    <thead><tr><th scope="col">Date et heure</th><th scope="col">Référence</th><th scope="col">Utilisateur</th><th scope="col">Requête</th><th scope="col">Navigateur</th></tr></thead>
+    <tbody>
+    {% for o in occurrences %}
+    <tr><td data-label="Date et heure">{{ o.date|datetime_fr }}</td>
+      <td data-label="Référence"><code>{{ o.reference }}</code></td>
+      <td data-label="Utilisateur">{% if o.utilisateur %}{{ o.utilisateur.nom_complet }} <span class="muted petit">{{ o.utilisateur.login }}</span>{% else %}<span class="muted">{{ o.role }}</span>{% endif %}</td>
+      <td data-label="Requête" class="mono petit">{{ o.methode }} {{ o.route }}</td>
+      <td data-label="Navigateur" class="petit muted">{{ o.navigateur or '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if incident.occurrences > occurrences|length %}<p class="petit muted">Les {{ occurrences|length }} dernières occurrences sur {{ incident.occurrences }} sont affichées.</p>{% endif %}
+</section>
+{% endblock %}

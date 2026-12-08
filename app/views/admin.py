@@ -5,6 +5,7 @@ from flask import (Blueprint, abort, flash, make_response, redirect, render_temp
                    url_for)
 
 from ..extensions import db
+from ..incidents import statistiques as statistiques_incidents
 from ..models import (AgentEtatCivil, Citoyen, Demande, EntreeJournal, EntreeJournalAdmin,
                       EntreeJournalAgent, Justificatif, Permission, StatutJustificatif,
                       SuperAdministrateur, Utilisateur)
@@ -29,6 +30,7 @@ def tableau():
         "citoyens": Citoyen.query.count(),
         "demandes": Demande.query.count(),
         "justificatifs": Justificatif.query.filter_by(statut=StatutJustificatif.EN_ATTENTE).count(),
+        **{f"incidents_{k}": v for k, v in statistiques_incidents().items()},
     }
     recentes = EntreeJournalAgent.query.order_by(EntreeJournal.id.desc()).limit(6).all()
     mes_actions = (EntreeJournalAdmin.query.filter_by(auteur_id=_admin().id)

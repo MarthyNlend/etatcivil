@@ -6,7 +6,45 @@
   const $ = (sel, racine = document) => racine.querySelector(sel);
   const $$ = (sel, racine = document) => Array.from(racine.querySelectorAll(sel));
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const icone = (nom, classe = "i") => `<svg class="${classe}" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
+  // Icône en SVG en ligne, recopiée de la planche (partials/icones.html, générée depuis app/icones.py) :
+  // comme dans les gabarits, l'animation au survol du parent peut ainsi l'atteindre.
+  const icone = (nom, classe = "i") => {
+    const symbole = document.getElementById(`i-${nom}`);
+    return `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${symbole ? symbole.innerHTML : ""}</svg>`;
+  };
+  // Rouet compact : les deux bras du symbole de marque.
+  const ROUET = '<svg class="rouet" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g>'
+    + '<path class="s1" d="M20.56 67A34 34 0 0 1 74.04 25.96"/><path class="s2" d="M79.44 33A34 34 0 0 1 25.96 74.04"/></g></svg>';
+
+  /* ------------------------------------------- Signalement des erreurs
+     Toute erreur JavaScript ou promesse rejetée est transmise au serveur, qui en fait un incident visible
+     du super administrateur (app/incidents.py). Au plus 5 signalements distincts par page ; aucune donnée
+     saisie n'est envoyée, seulement le message, l'emplacement dans le script et le chemin de la page. */
+  const erreursSignalees = new Set();
+  function signalerErreur(d) {
+    const cle = `${d.message}|${d.source}|${d.ligne}`;
+    if (erreursSignalees.has(cle) || erreursSignalees.size >= 5) return;
+    erreursSignalees.add(cle);
+    try {
+      const jeton = document.querySelector('meta[name="csrf-token"]');
+      fetch("/incidents/navigateur", {
+        method: "POST", keepalive: true, credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": jeton ? jeton.content : "" },
+        body: JSON.stringify({ ...d, page: location.pathname }),
+      }).catch(() => {});
+    } catch (e) { /* signaler une erreur ne doit jamais en provoquer une autre */ }
+  }
+  window.addEventListener("error", (e) => {
+    if (!e.message) return;                    // ressource introuvable (image…) : pas une erreur de script
+    const err = e.error || {};
+    signalerErreur({ message: String(e.message), source: e.filename || "", ligne: e.lineno || 0, colonne: e.colno || 0,
+      type: err.name || "", pile: err.stack ? String(err.stack).slice(0, 4000) : "" });
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason || {};
+    signalerErreur({ message: `Promesse rejetée : ${r.message || String(e.reason)}`, source: "", ligne: 0, colonne: 0,
+      type: r.name || "PromesseRejetee", pile: r.stack ? String(r.stack).slice(0, 4000) : "" });
+  });
 
   /* ------------------------------------------------------------ Modale */
   let modaleOuverte = false;
@@ -180,10 +218,14 @@
       form._stepper = this;
       this.etapes = $$("[data-etape]", form);
       this.cle = form.dataset.brouillon || "";
-      const zone = form.closest(".stepper-grille") || form.parentElement;
+      // L'en-tête d'étapes peut être hors du formulaire (pages publiques : dans l'en-tête lavande).
+      const zone = (form.dataset.entete && $(form.dataset.entete)) || form.closest(".stepper-grille") || form.parentElement;
       this.titre = $(".etape-titre", zone);
       this.numero = $(".etape-n", zone);
       this.barre = $(".progression span", zone);
+      this.segments = $(".segments", zone);
+      this.suivantes = $(".etape-suivantes", zone);
+      if (this.segments) this.segments.innerHTML = this.etapes.map(() => "<span></span>").join("");
       this.liste = $(".etapes-liste", zone);
       if (this.liste) {
         this.liste.innerHTML = this.etapes.map((e, i) => `<li><span class="num">${i + 1}</span>${esc(e.dataset.titre)}</li>`).join("");
@@ -212,6 +254,11 @@
       if (this.numero) this.numero.textContent = `Étape ${i + 1} sur ${n}`;
       if (this.titre) this.titre.textContent = this.etapes[i].dataset.titre;
       if (this.barre) this.barre.style.width = `${((i + 1) / n) * 100}%`;
+      if (this.segments) $$("span", this.segments).forEach((s, k) => s.classList.toggle("faite", k <= i));
+      if (this.suivantes) {
+        const reste = this.etapes.slice(i + 1).map((e) => e.dataset.titre.charAt(0).toLowerCase() + e.dataset.titre.slice(1));
+        this.suivantes.textContent = reste.length ? ` · ${reste.length > 1 ? "suivantes" : "suivante"} : ${reste.join(", ")}` : "";
+      }
       if (this.liste) $$("li", this.liste).forEach((li, k) => {
         li.removeAttribute("aria-current");
         if (k === i) li.setAttribute("aria-current", "step");
@@ -353,10 +400,49 @@
       cible.dataset.contenuInitial = cible.innerHTML;
       cible.classList.add("en-cours");
       const iconeSeule = cible.classList.contains("compact") && cible.hasAttribute("aria-label");
-      cible.innerHTML = `<span class="rouet" aria-hidden="true"></span>${iconeSeule ? "" : esc(libelle)}`;
+      cible.innerHTML = `${ROUET}${iconeSeule ? "" : esc(libelle)}`;
     }
     annoncer(libelle);
     barreChargement(true);
+    // Connexion : au-delà de 500 ms, l'écran de démarrage prend le relais (« Chargement de votre espace… »).
+    if (form.hasAttribute("data-ecran-demarrage")) {
+      minuteurDemarrage = setTimeout(() => ecranDemarrage(true), 500);
+    }
+  }
+
+  /* ------------------------------------------------- Écran de démarrage
+     Premier affichage de la session sur téléphone : la classe « demarrage » est posée par le script en
+     tête de page (base.html), avant le premier rendu, pour éviter tout clignotement du contenu. */
+  let minuteurDemarrage = null;
+  const DUREE_DEMARRAGE = 1800;          // intro du logo (1,1 s) puis libellé (1,4 s + fondu)
+
+  function ecranDemarrage(actif) {
+    const ecran = $("#ecran-demarrage");
+    if (!ecran) return;
+    clearTimeout(minuteurDemarrage);
+    if (actif) {
+      ecran.classList.remove("sortie");
+      ecran.classList.add("visible");
+      annoncer("Chargement de votre espace…");
+    } else {
+      ecran.classList.remove("visible");
+      document.documentElement.classList.remove("demarrage");
+    }
+  }
+
+  function initEcranDemarrage() {
+    const racine = document.documentElement;
+    if (!racine.classList.contains("demarrage")) return;
+    annoncer("Chargement…");
+    setTimeout(() => {
+      const ecran = $("#ecran-demarrage");
+      if (ecran) ecran.classList.add("sortie");
+      setTimeout(() => {
+        racine.classList.remove("demarrage");
+        if (ecran) ecran.classList.remove("sortie");
+        annoncer("");
+      }, 300);
+    }, DUREE_DEMARRAGE);
   }
 
   function reinitialiserChargement() {
@@ -375,6 +461,7 @@
     });
     annoncer("");
     barreChargement(false);
+    ecranDemarrage(false);
   }
 
   function initChargement() {
@@ -401,6 +488,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initMenu();
+    initEcranDemarrage();
     initChargement();
     initModaleDetail();
     $$("form[data-etapes]").forEach((f) => new Stepper(f));

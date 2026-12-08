@@ -5,7 +5,7 @@
 <div class="entete-page">
   <div><h1>Tableau de bord</h1><p class="muted sans-marge">{{ aujourdhui|jour_long }} {{ aujourdhui|date_fr }} · Centre d'état civil de Douala 1er</p></div>
   <form class="recherche" action="{{ url_for('agent.demandes') }}" method="get" role="search">
-    {{ i('recherche') }}<label class="lien-evitement" for="q">Rechercher une demande par référence</label>
+    {{ i('recherche') }}<label class="sr-only" for="q">Rechercher une demande par référence</label>
     <input id="q" name="q" placeholder="Référence (ex. NAI-2026-000201)" autocapitalize="characters">
   </form>
 </div>

@@ -1,15 +1,14 @@
 {% extends "base.html" %}
-{% from "partials/macros.html" import i, messages_en_page %}
+{% from "partials/macros.html" import i, logo, messages_en_page %}
 {% block corps %}
 <div class="app{% if bureau %} bureau{% endif %}">
   <nav class="nav-laterale" aria-label="Navigation principale" id="nav-principale">
-    <a class="marque marque-nav" href="{{ url_for('auth.index') }}">
-      <span class="logo">{{ i('logo') }}</span><span>État civil<small>{{ nom_espace }}</small></span>
-    </a>
+    <a class="marque marque-nav" href="{{ url_for('auth.index') }}">{{ logo(nom_espace) }}</a>
     {% for lien in nav_laterale %}
       <a href="{{ lien.url }}"{% if lien.actif %} aria-current="page"{% endif %}>
         {{ i(lien.icone) }}<span class="lib">{{ lien.libelle }}</span>
-        {% if lien.icone == 'cloche' and non_lues %}<span class="pastille-nav" aria-label="{{ non_lues }} non lue(s)">{{ non_lues }}</span>{% endif %}
+        {% if lien.icone == 'cloche' and non_lues %}<span class="pastille-nav" aria-label="{{ non_lues }} non lue(s)">{{ non_lues }}</span>
+        {%- elif lien.libelle == 'Incidents' %}{% set n_inc = incidents_ouverts() %}{% if n_inc %}<span class="pastille-nav" aria-label="{{ n_inc }} incident(s) ouvert(s)">{{ n_inc }}</span>{% endif %}{% endif %}
       </a>
     {% endfor %}
     <div class="profil">
@@ -24,8 +23,7 @@
   <div class="colonne">
     <header class="entete">
       <button type="button" class="btn-icone btn-menu" aria-label="Ouvrir le menu" aria-controls="nav-principale" aria-expanded="false">{{ i('menu') }}</button>
-      <a class="marque" href="{{ url_for('auth.index') }}"><span class="logo">{{ i('logo') }}</span>
-        <span>État civil<small>{{ nom_espace }}</small></span></a>
+      <a class="marque" href="{{ url_for('auth.index') }}">{{ logo(nom_espace, taille=32) }}</a>
       <a class="btn-icone lien-notifs" href="{{ url_for('notifications.centre') }}" aria-label="Notifications{% if non_lues %} ({{ non_lues }} non lue(s)){% endif %}">
         {{ i('cloche') }}{% if non_lues %}<span class="pastille"></span>{% endif %}</a>
       {% if not bureau %}

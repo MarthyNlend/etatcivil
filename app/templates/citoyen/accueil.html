@@ -5,7 +5,7 @@
 <div class="entete-page">
   <div><p class="muted sans-marge">Bonjour,</p><h1>{{ user.personne.prenoms }}</h1></div>
   {% if not user.rattachement_en_attente %}
-  <a class="btn masque-mobile" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('plus') }}Nouvelle demande</a>
+  <a class="btn masque-mobile" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('nouvelle-demande') }}Nouvelle demande</a>
   {% endif %}
 </div>
 
@@ -19,7 +19,7 @@
 
 {% if not user.rattachement_en_attente %}
 <a class="carte-action masque-bureau bloc-espace" href="{{ url_for('citoyen.nouvelle_demande') }}">
-  <span class="ic">{{ i('plus') }}</span>
+  <span class="ic">{{ i('nouvelle-demande') }}</span>
   <span class="corps"><strong>Nouvelle demande d'acte</strong><span>Naissance ou mariage</span></span>{{ i('fleche') }}</a>
 {% endif %}
 

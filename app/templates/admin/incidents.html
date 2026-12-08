@@ -1,0 +1,62 @@
+{% extends "app.html" %}
+{% from "partials/macros.html" import i, badge, csrf, pagination, vide %}
+{% block titre %}Incidents{% endblock %}
+{% block contenu %}
+<div class="entete-page">
+  <div><h1>Incidents</h1><p class="muted sans-marge">Toutes les erreurs survenues pendant l'utilisation de l'application, regroupées par cause.</p></div>
+  {% if demo_mode %}
+  <form method="post" action="{{ url_for('incidents.essai') }}" data-sans-chargement>{{ csrf() }}
+    <button class="btn secondaire compact" type="submit">{{ i('alerte') }}Provoquer une erreur d'essai</button></form>
+  {% endif %}
+</div>
+
+<div class="compteurs bloc-espace">
+  <a class="compteur" href="{{ url_for('incidents.liste', statut='OUVERT') }}">{{ badge('EN_VERIFICATION', 'Ouverts') }}<span class="n">{{ stats.ouverts }}</span><span class="l">à examiner</span></a>
+  <a class="compteur" href="{{ url_for('incidents.liste', statut='OUVERT', gravite='CRITIQUE') }}">{{ badge('ERREUR', 'Critiques') }}<span class="n">{{ stats.critiques }}</span><span class="l">erreurs serveur ouvertes</span></a>
+  <div class="compteur">{{ badge('ALERTE', '24 heures') }}<span class="n">{{ stats.occurrences_24h }}</span><span class="l">occurrence(s)</span></div>
+  <a class="compteur" href="{{ url_for('incidents.liste', statut='RESOLU') }}">{{ badge('SUCCES', 'Résolus') }}<span class="n">{{ stats.resolus }}</span><span class="l">incident(s)</span></a>
+</div>
+
+<form class="barre-filtres" method="get" data-soumettre-au-changement>
+  <div class="champ"><label for="f-statut">Statut</label>
+    <select id="f-statut" name="statut"><option value="TOUS" {{ 'selected' if statut not in STATUTS }}>Tous</option>{% for code, lib in STATUTS.items() %}<option value="{{ code }}" {{ 'selected' if statut == code }}>{{ lib }}</option>{% endfor %}</select></div>
+  <div class="champ"><label for="f-gravite">Gravité</label>
+    <select id="f-gravite" name="gravite"><option value="">Toutes</option>{% for code, lib in GRAVITES.items() %}<option value="{{ code }}" {{ 'selected' if gravite == code }}>{{ lib }}</option>{% endfor %}</select></div>
+  <div class="champ"><label for="f-origine">Origine</label>
+    <select id="f-origine" name="origine"><option value="">Toutes</option>{% for code, lib in ORIGINES.items() %}<option value="{{ code }}" {{ 'selected' if origine == code }}>{{ lib }}</option>{% endfor %}</select></div>
+  <div class="champ"><label for="f-q">Recherche</label>
+    <input id="f-q" name="q" value="{{ recherche }}" placeholder="Référence E-…, INC-…, type ou message"></div>
+  <noscript><button class="btn secondaire" type="submit">Filtrer</button></noscript>
+</form>
+
+{% if incidents %}
+<div class="cadre-tableau">
+<table class="tableau tableau-incidents">
+  <thead><tr><th scope="col">Incident</th><th scope="col">Message</th><th scope="col">Gravité</th><th scope="col">Origine</th>
+    <th scope="col">Occurrences</th><th scope="col">Dernière</th><th scope="col">Statut</th></tr></thead>
+  <tbody>
+  {% for x in incidents %}
+  <tr>
+    <td data-label="Incident"><a class="lien-fort" href="{{ url_for('incidents.detail', incident_id=x.id) }}">{{ x.code }}</a><br><span class="mono petit">{{ x.type_erreur }}</span></td>
+    <td data-label="Message"><span class="bloc-texte">{{ x.message or '—' }}</span><br><span class="muted petit mono">{{ x.point_entree }}</span></td>
+    <td data-label="Gravité">{{ badge(x.badge_gravite, x.libelle_gravite) }}</td>
+    <td data-label="Origine">{{ x.libelle_origine }}{% if x.code_http %} <span class="muted">({{ x.code_http }})</span>{% endif %}</td>
+    <td data-label="Occurrences"><strong>{{ x.occurrences }}</strong>{% if x.reouvertures %} <span class="muted petit">· réapparu {{ x.reouvertures }} fois</span>{% endif %}</td>
+    <td data-label="Dernière">{{ x.derniere_occurrence|datetime_fr }}</td>
+    <td data-label="Statut">{{ badge(x.badge_statut, x.libelle_statut) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="carte">{{ vide('ok', 'Aucun incident' + (' ouvert' if statut == 'OUVERT' else ''), "Les erreurs survenues dans l'application apparaîtront ici dès leur première occurrence.") }}</div>
+{% endif %}
+{{ pagination('incidents.liste', page, total, pour_page, statut=statut, gravite=gravite or None, origine=origine or None, q=recherche or None) }}
+
+{% if statut == 'RESOLU' and total %}
+<form method="post" action="{{ url_for('incidents.purger') }}" class="bloc-espace" data-confirmer="Supprimer les {{ total }} incident(s) résolu(s) ?"
+      data-confirmer-detail="Leur historique d'occurrences sera effacé. Un incident qui se reproduira sera recréé." data-confirmer-ok="Supprimer">{{ csrf() }}
+  <button class="btn discret compact" type="submit">Supprimer les incidents résolus</button></form>
+{% endif %}
+{% endblock %}

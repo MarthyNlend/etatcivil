@@ -18,7 +18,7 @@
       {% if heures %}
       <div class="planning">
         <table class="grille-sem">
-          <thead><tr><th scope="col"><span class="lien-evitement">Heure</span></th>{% for j in jours %}<th scope="col"{% if j == aujourdhui %} aria-current="date"{% endif %}>{{ j|jour_court }} {{ '%02d' % j.day }}</th>{% endfor %}</tr></thead>
+          <thead><tr><th scope="col"><span class="sr-only">Heure</span></th>{% for j in jours %}<th scope="col"{% if j == aujourdhui %} aria-current="date"{% endif %}>{{ j|jour_court }} {{ '%02d' % j.day }}</th>{% endfor %}</tr></thead>
           <tbody>
           {% for h in heures %}
           <tr><th scope="row">{{ h|heure_fr }}</th>

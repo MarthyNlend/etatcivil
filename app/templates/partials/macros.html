@@ -1,5 +1,10 @@
-{#- Macros communes. Icônes : planche partials/icones.html (symboles #i-<nom>). -#}
-{% macro i(nom, classe='i') -%}<svg class="{{ classe }}" aria-hidden="true"><use href="#i-{{ nom }}"/></svg>{%- endmacro %}
+{#- Macros communes. Icônes : dictionnaire app/icones.py, rendu en SVG en ligne (animation au survol du parent). -#}
+{% macro i(nom, classe='i') -%}<svg class="{{ classe }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ trace_icone(nom) }}</svg>{%- endmacro %}
+
+{#- Logo horizontal : symbole + logotype « état civil » ; sous-titre « en ligne » ou nom de l'espace. -#}
+{% macro logo(sous_titre='en ligne', variante='couleur', taille=36) -%}
+{{ symbole(variante, taille) }}<span class="logotype">état civil<small>{{ sous_titre }}</small></span>
+{%- endmacro %}
 
 {% macro csrf() -%}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{%- endmacro %}
 

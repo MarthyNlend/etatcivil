@@ -189,6 +189,19 @@ pip-audit -r requirements.txt          # vulnérabilités connues des dépendanc
   interne de l'utilisateur et la pile d'appels, **sans** chemin complet, chaîne de requête, contenu de formulaire
   ni identifiant ; les paramètres SQL sont masqués. L'utilisateur voit une page 500 sans détail technique.
   Variable `LOG_DIR` pour changer de dossier. Ces journaux techniques sont distincts des journaux métier (RG12).
+- **Incidents** (espace du super administrateur, menu « Incidents ») : toute erreur survenue pendant
+  l'utilisation est capturée et regroupée par cause (`app/incidents.py`) :
+  - exceptions non traitées (500) et toute écriture de niveau erreur dans le journal de l'application ;
+  - réponses 400, 403, 405 et 413, ainsi que les 404 atteints depuis un lien de l'application (lien cassé) ;
+  - erreurs JavaScript et promesses rejetées dans les navigateurs (au plus 20 signalements par session
+    et par 10 minutes).
+
+  Chaque occurrence reçoit une référence (`E-7F3K2Q`) affichée sur la page d'erreur : l'usager la cite,
+  l'administrateur la retrouve par la recherche. Le super administrateur est notifié à la première occurrence
+  d'une erreur et à sa réapparition après résolution. Il peut résoudre, ignorer, rouvrir et purger les
+  incidents ; chaque action est inscrite dans son journal (RG12). Aucune chaîne de requête, aucun contenu de
+  formulaire et aucun chemin réel n'est enregistré, seulement le modèle de route. En démonstration, le bouton
+  « Provoquer une erreur d'essai » montre la chaîne complète.
 
 ## Sécurité et configuration
 

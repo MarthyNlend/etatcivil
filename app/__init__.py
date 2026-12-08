@@ -5,10 +5,10 @@ Trois espaces : citoyen, agent d'état civil, super administrateur.
 import os
 from pathlib import Path
 
-from flask import render_template
+from flask import g, render_template
 from werkzeug.exceptions import Forbidden
 
-from . import utils
+from . import icones, incidents, utils
 from .journalisation import Application, configurer_journalisation
 from .extensions import db
 from .security import csrf_token, utilisateur_courant, verifier_csrf
@@ -67,6 +67,7 @@ def create_app(config=None):
     app.config["AGE_MAJORITE"] = _seuil_majorite_valide(app.config["AGE_MAJORITE"])
     app.config["SQLALCHEMY_ENGINE_OPTIONS"].setdefault("hide_parameters", True)
     configurer_journalisation(app)
+    incidents.installer(app)          # toute erreur devient un incident, visible du super administrateur
 
     db.init_app(app)
     from . import models  # noqa: F401  (enregistre les tables)
@@ -78,7 +79,8 @@ def create_app(config=None):
             signer_actes_existants()
 
     app.before_request(verifier_csrf)
-    app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES)
+    app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES, trace_icone=icones.trace_icone,
+                                 symbole=icones.symbole, ICONES=icones.ICONES)
     for nom, fonction in {
         "date_fr": utils.date_fr, "heure_fr": utils.heure_fr, "datetime_fr": utils.datetime_fr,
         "jour_court": utils.jour_court, "jour_long": utils.jour_long, "mois_annee": utils.mois_annee,
@@ -91,10 +93,14 @@ def create_app(config=None):
         from .navigation import contexte_navigation
         user = utilisateur_courant()
         return {"user": user, "demo_mode": app.config["DEMO_MODE"], **contexte_navigation(user),
+                "incidents_ouverts": incidents.nombre_ouverts if user and user.role_libelle == "Super administrateur"
+                else (lambda: 0),
                 "messages_serveur": lambda: _messages_serveur(get_flashed_messages(with_categories=True))}
 
     from .views import admin, agent, auth, citoyen, notifications
+    from .views import incidents as vues_incidents
     app.register_blueprint(auth.bp)
+    app.register_blueprint(vues_incidents.bp)
     app.register_blueprint(notifications.bp)
     app.register_blueprint(citoyen.bp)
     app.register_blueprint(agent.bp, url_prefix="/agent")
@@ -102,30 +108,43 @@ def create_app(config=None):
 
     @app.errorhandler(400)
     def erreur_400(e):
+        incidents.signaler_http(400)
         return render_template("erreur.html", code=400, titre="Requête invalide",
                                message="Le formulaire a expiré ou est invalide. Rechargez la page et réessayez."), 400
 
     @app.errorhandler(403)
     def erreur_403(e):
         precis = e.description if e.description != Forbidden.description else None
+        incidents.signaler_http(403, precis or "")
         return render_template("erreur.html", code=403, titre="Accès refusé",
                                message=precis or "Vous n'avez pas le droit d'accéder à cette page."), 403
 
     @app.errorhandler(404)
     def erreur_404(e):
+        incidents.signaler_http(404)          # seulement si la page précédente est de l'application
         return render_template("erreur.html", code=404, titre="Page introuvable",
                                message="La page demandée n'existe pas ou n'est pas accessible."), 404
 
+    @app.errorhandler(405)
+    def erreur_405(e):
+        incidents.signaler_http(405)
+        return render_template("erreur.html", code=405, titre="Action impossible",
+                               message="Cette action n'est pas permise sur cette page."), 405
+
     @app.errorhandler(413)
     def erreur_413(e):
+        incidents.signaler_http(413)
         return render_template("erreur.html", code=413, titre="Fichier trop volumineux",
                                message="Le fichier dépasse la taille maximale autorisée (5 Mo)."), 413
 
     @app.errorhandler(500)
     def erreur_500(e):
-        # L'erreur est déjà journalisée (Application.log_exception) ; l'utilisateur ne voit aucun détail technique.
-        return render_template("erreur.html", code=500, titre="Erreur interne",
+        # L'erreur est déjà journalisée et mise en attente comme incident (Application.log_exception) ;
+        # l'usager ne voit aucun détail technique, seulement la référence à citer.
+        db.session.rollback()             # transaction de la requête en échec : la page doit pouvoir se rendre
+        return render_template("erreur.html", code=500, titre="Erreur interne", reference=g.get("reference_incident"),
                                message="Une erreur inattendue s'est produite. Réessayez dans quelques instants ; "
-                                       "si le problème persiste, signalez-le au centre d'état civil."), 500
+                                       "si le problème persiste, signalez-le au centre d'état civil en citant "
+                                       "la référence ci-dessous."), 500
 
     return app

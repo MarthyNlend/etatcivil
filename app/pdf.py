@@ -13,11 +13,13 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
+from .icones import RAYON_TETE, TETE_1, TETE_2
 from .models import ActeNaissance, EtatMariage
 from .utils import date_fr, heure_fr
 
 VIOLET = colors.HexColor("#4C2FC9")
 VIOLET_CLAIR = colors.HexColor("#EEE9FF")
+MENTHE = colors.HexColor("#5EE0A8")          # accent du symbole de marque
 ENCRE = colors.HexColor("#14142B")
 GRIS = colors.HexColor("#6B6B80")
 FILET = colors.HexColor("#D9D5EE")
@@ -63,6 +65,27 @@ def _filigrane(c):
     c.restoreState()
 
 
+def _symbole(c, cx, cy, taille):
+    """Symbole de marque (app/icones.py), centré en (cx, cy) : deux bras en arc sur un cercle de rayon 34
+    et deux têtes, sur une grille de 100. L'axe vertical du PDF est inversé par rapport au SVG."""
+    k = taille / 100
+    x0, y0 = cx - 50 * k, cy + 50 * k                      # coin haut gauche de la grille
+
+    def point(x, y):
+        return x0 + x * k, y0 - y * k
+    c.saveState()
+    c.setLineCap(1)
+    c.setLineWidth(17 * k)
+    gauche, bas = point(16, 84)
+    droite, haut = point(84, 16)
+    for couleur, debut, (tx, ty) in ((VIOLET, 210, TETE_1), (MENTHE, 30, TETE_2)):
+        c.setStrokeColor(couleur)
+        c.setFillColor(couleur)
+        c.arc(gauche, bas, droite, haut, startAng=debut, extent=-165)
+        c.circle(*point(tx, ty), RAYON_TETE * k, stroke=0, fill=1)
+    c.restoreState()
+
+
 def _entete(c, centre):
     haut = HAUTEUR - 36
     for x, lignes in ((MARGE + 95, ("RÉPUBLIQUE DU CAMEROUN", "Paix – Travail – Patrie")),
@@ -76,13 +99,10 @@ def _entete(c, centre):
         c.setLineWidth(1)
         c.line(x - 14, haut - 25, x + 14, haut - 25)
     cx = LARGEUR / 2
-    c.setFillColor(VIOLET)
-    c.roundRect(cx - 20, haut - 34, 40, 40, 9, fill=1, stroke=0)
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 14)
-    c.drawCentredString(cx, haut - 20, "EC")
-    c.setFont("Helvetica", 6)
-    c.drawCentredString(cx, haut - 29, "ÉTAT CIVIL")
+    _symbole(c, cx, haut - 10, 34)
+    c.setFillColor(ENCRE)
+    c.setFont("Helvetica-Bold", 7)
+    c.drawCentredString(cx, haut - 36, "état civil en ligne")
     c.setFillColor(GRIS)
     c.setFont("Helvetica", 8)
     c.drawCentredString(cx, haut - 46, centre)

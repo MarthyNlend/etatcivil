@@ -36,6 +36,7 @@ def _admin():
                 ("Comptes agents", url_for("admin.agents"), "agents", "/admin/agents"),
                 ("Journal des agents", url_for("admin.journal_agents"), "journal", "/admin/journal-agents"),
                 ("Mes actions", url_for("admin.journal_admin"), "bouclier", "/admin/journal-admin"),
+                ("Incidents", url_for("incidents.liste"), "alerte", "/admin/incidents"),
                 ("Notifications", url_for("notifications.centre"), "cloche", "/notifications")]
     return laterale, [], "Super administrateur"
 

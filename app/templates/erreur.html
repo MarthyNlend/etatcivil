@@ -1,10 +1,13 @@
 {% extends "app.html" if user else "public.html" %}
+{% from "partials/macros.html" import i %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
 <div class="page-erreur pile">
   <div class="code">{{ code }}</div>
   <h1>{{ titre }}</h1>
   <p class="muted">{{ message }}</p>
+  {% if reference %}<p class="reference-incident">Référence de l'incident : <code>{{ reference }}</code>
+    <button type="button" class="btn secondaire compact" data-copier="{{ reference }}">{{ i('copier') }}Copier</button></p>{% endif %}
   <a class="btn" href="{{ url_for('auth.index') }}">Retour à l'accueil</a>
 </div>
 {% endblock %}

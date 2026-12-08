@@ -8,7 +8,7 @@
   <div><h1>Demandes</h1><p class="muted sans-marge">{{ total }} demande(s)</p></div>
   <form class="recherche" method="get" role="search">
     {{ i('recherche') }}
-    <label class="lien-evitement" for="q">Rechercher par référence</label>
+    <label class="sr-only" for="q">Rechercher par référence</label>
     <input id="q" name="q" value="{{ q }}" placeholder="Référence (ex. NAI-2026-000201)" autocapitalize="characters">
     {% if statut %}<input type="hidden" name="statut" value="{{ statut }}">{% endif %}
     {% if type_demande %}<input type="hidden" name="type" value="{{ type_demande }}">{% endif %}

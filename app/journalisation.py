@@ -22,9 +22,11 @@ FORMAT = "%(asctime)s %(levelname)s %(message)s"
 class Application(Flask):
     def log_exception(self, exc_info):
         uid = session.get("uid")
+        # « exception_non_traitee » : le gestionnaire d'incidents (app/incidents.py) en fait un incident
+        # critique d'origine SERVEUR, distinct d'une erreur simplement signalée dans le journal.
         self.logger.error("Erreur serveur : %s %s (utilisateur %s)", request.method,
                           request.endpoint or "point d'entrée inconnu",
-                          f"n°{uid}" if uid else "anonyme", exc_info=exc_info)
+                          f"n°{uid}" if uid else "anonyme", exc_info=exc_info, extra={"exception_non_traitee": True})
 
 
 def configurer_journalisation(app):

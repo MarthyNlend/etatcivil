@@ -4,7 +4,7 @@
 {% block contenu %}
 <div class="entete-page">
   <h1>Mes demandes</h1>
-  {% if not user.rattachement_en_attente %}<a class="btn" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('plus') }}Nouvelle demande</a>{% endif %}
+  {% if not user.rattachement_en_attente %}<a class="btn" href="{{ url_for('citoyen.nouvelle_demande') }}">{{ i('nouvelle-demande') }}Nouvelle demande</a>{% endif %}
 </div>
 <nav class="filtres" aria-label="Filtrer les demandes">
   <a href="{{ url_for('citoyen.demandes') }}"{% if filtre == 'toutes' %} aria-current="true"{% endif %}>Toutes</a>

@@ -8,6 +8,7 @@
   <div class="compteur">{{ badge('INFO', 'Citoyens') }}<span class="n">{{ stats.citoyens }}</span><span class="l">comptes</span></div>
   <div class="compteur">{{ badge('EN_VERIFICATION', 'Demandes') }}<span class="n">{{ stats.demandes }}</span><span class="l">au total</span></div>
   <div class="compteur">{{ badge('ALERTE', 'Justificatifs') }}<span class="n">{{ stats.justificatifs }}</span><span class="l">en attente</span></div>
+  <a class="compteur" href="{{ url_for('incidents.liste') }}">{{ badge('ERREUR' if stats.incidents_critiques else 'SUCCES', 'Incidents') }}<span class="n">{{ stats.incidents_ouverts }}</span><span class="l">ouvert(s), dont {{ stats.incidents_critiques }} critique(s)</span></a>
 </div>
 <div class="deux-col">
   <section class="carte" aria-labelledby="t-agents">

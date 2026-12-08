@@ -24,7 +24,8 @@ class TestEcrans(BaseTest):
             self.assertEqual(r.status_code, 200, url)
             html = r.get_data(as_text=True)
             self.assertIn('class="app', html, url)                 # coquille commune
-            self.assertIn('id="i-logo"', html, url)                # planche d'icônes
+            self.assertIn('id="i-accueil"', html, url)             # planche d'icônes (source du script)
+            self.assertIn('class="symbole symbole-couleur"', html, url)   # logo de la navigation
             self.assertIn('name="viewport"', html, url)
 
     def test_ecrans_citoyen(self):
@@ -179,6 +180,104 @@ class TestNotifications(BaseTest):
         c = self.citoyen()
         self.assertNotIn("Confidentiel", c.get("/notifications").get_data(as_text=True))
         self.assertEqual(c.post(f"/notifications/{n.id}/lire").status_code, 404)
+
+
+class TestIdentiteVisuelle(BaseTest):
+    """Maquettes « Système de logo » et « Icônes et animation »."""
+
+    def test_icones_en_ligne_et_bicolores(self):
+        html = self.citoyen().get("/accueil").get_data(as_text=True)
+        self.assertNotIn("<use href=", html)                         # SVG en ligne : animation au survol
+        self.assertIn('viewBox="0 0 24 24"', html)
+        self.assertIn('class="m x-pop"', html)                       # accent menthe animé (Accueil)
+        css = (GABARITS.parent / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("stroke-width: 2;", css.split("svg.i {", 1)[1].split("}", 1)[0])
+        self.assertIn("--menthe: #5ee0a8", css)
+
+    def test_toutes_les_icones_referencees_existent(self):
+        from app.icones import ICONES
+        noms = set()
+        for f in GABARITS.rglob("*.html"):
+            noms |= set(re.findall(r"\bi\('([a-z0-9-]+)'", f.read_text(encoding="utf-8")))
+        noms |= set(re.findall(r'"([a-z0-9-]+)", "/', (GABARITS.parent / "navigation.py").read_text(encoding="utf-8")))
+        js = (GABARITS.parent / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        noms |= set(re.findall(r'icone\("([a-z0-9-]+)"\)', js)) | {"ok", "info", "alerte", "oeil", "oeil-barre"}
+        self.assertEqual(noms - set(ICONES), set())
+
+    def test_icone_inconnue_refusee(self):
+        from app.icones import trace_icone
+        with self.assertRaises(KeyError):
+            trace_icone("inexistante")
+
+    def test_animations_au_survol_et_mouvement_reduit(self):
+        css = (GABARITS.parent / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn(":is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-pop", css)
+        self.assertNotRegex(css, r"(?m)^\.loop|^svg\.i \.x-[a-z]+ \{ animation")    # jamais en boucle permanente
+        reduit = css.split("@media (prefers-reduced-motion: reduce) {\n  svg.i *", 1)[1]
+        self.assertIn("animation: none !important", reduit.split("\n", 1)[0])
+        self.assertIn("symbole-respiration", reduit)
+
+    def test_logo_dans_les_espaces(self):
+        public = self.app.test_client().get("/connexion").get_data(as_text=True)
+        self.assertIn("symbole-blanc", public)                       # volet lavande
+        self.assertIn('état civil<small>en ligne</small>', public)
+        agent = self.agent().get("/agent/").get_data(as_text=True)
+        self.assertIn("état civil<small>Espace agent</small>", agent)
+
+    def test_ecran_de_demarrage(self):
+        html = self.app.test_client().get("/connexion").get_data(as_text=True)
+        self.assertIn('id="ecran-demarrage"', html)
+        self.assertIn("symbole-anime", html)
+        self.assertIn("Chargement de votre espace…", html)
+        self.assertIn('sessionStorage.getItem("ec-demarrage")', html)   # une fois par session
+        self.assertIn("data-ecran-demarrage", html)                    # connexion lente
+
+    def test_favicon_et_icone_d_application(self):
+        import json
+        c = self.app.test_client()
+        html = c.get("/connexion").get_data(as_text=True)
+        for chemin in ("img/symbole.svg", "img/icone-180.png", "manifest.webmanifest"):
+            self.assertIn(f"/static/{chemin}", html)
+            r = c.get(f"/static/{chemin}")
+            self.assertEqual(r.status_code, 200, chemin)
+            r.close()
+        manifeste = json.loads((GABARITS.parent / "static" / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifeste["background_color"], "#5f3add")
+        for icone in manifeste["icons"]:
+            self.assertTrue((GABARITS.parent / "static" / icone["src"]).exists(), icone["src"])
+
+
+class TestPagesPubliques(BaseTest):
+    """Maquettes « Nouvelle connexion » : connexion et inscription, ordinateur et téléphone."""
+
+    def page(self, url):
+        return unescape(self.app.test_client().get(url).get_data(as_text=True))
+
+    def test_connexion(self):
+        html = self.page("/connexion")
+        self.assertIn("Bonjour,<br>bon retour !", html)
+        self.assertIn('class="art"', html)                                      # panneau lavande
+        self.assertIn("Vos actes de naissance et de mariage, suivis en ligne.", html)
+        self.assertIn("Nouveau sur la plateforme ?", html)                       # variante téléphone
+        self.assertIn("Aucun paiement en ligne", html)
+        self.assertEqual(html.count('href="/inscription"'), 2)                   # lien et bouton
+
+    def test_inscription(self):
+        html = self.page("/inscription")
+        self.assertIn('data-entete="#entete-etapes"', html)                     # étapes dans l'en-tête
+        self.assertIn('class="segments"', html)
+        self.assertIn("Un compte pour toutes vos démarches d'état civil.", html)
+        self.assertIn('aria-label="Retour à la connexion"', html)
+        self.assertIn('class="segment"', html)                                  # Femme / Homme
+        self.assertRegex(html, r'<input type="radio" name="sexe" value="F" required')
+
+    def test_sans_panneau_ni_en_tete_vides_sur_les_autres_pages(self):
+        html = self.page("/verification/AN-0000-000000?e=0")
+        self.assertNotIn('<div class="intro">', html)                           # aucun bloc intro vide
+
+    def test_titre_unique(self):
+        for url in ("/connexion", "/inscription"):
+            self.assertEqual(self.page(url).count("<h1"), 1, url)
 
 
 class TestIndicateursDeChargement(BaseTest):

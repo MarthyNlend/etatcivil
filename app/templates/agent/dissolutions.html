@@ -7,7 +7,7 @@
     {% if autorise %}{{ badge('SUCCES', 'Permission accordée par le super administrateur') }}
     {% else %}{{ badge('ERREUR', 'Permission non accordée : consultation seule') }}{% endif %}</div>
   <form class="recherche" method="get" role="search">
-    {{ i('recherche') }}<label class="lien-evitement" for="q">Rechercher un justificatif</label>
+    {{ i('recherche') }}<label class="sr-only" for="q">Rechercher un justificatif</label>
     <input id="q" name="q" value="{{ q }}" placeholder="N° de CNI, nom ou n° de mariage">
   </form>
 </div>

@@ -1,14 +1,40 @@
 {% extends "base.html" %}
-{% from "partials/macros.html" import i, messages_en_page %}
+{% from "partials/macros.html" import i, logo, messages_en_page %}
+{#- Coquille des pages publiques (maquettes « Nouvelle connexion ») : la page est fluide.
+    - Ordinateur (840 px et plus) : volet du formulaire à gauche, panneau lavande illustré à droite.
+    - En dessous : le panneau disparaît ; l'en-tête lavande porte le logo, le titre et l'étape, et le
+      formulaire monte sur une feuille blanche aux coins arrondis.
+    Blocs : intro (titre de la page), lien_tete (lien en haut à droite), pied (mention de bas de page),
+    art_titre et art_texte (panneau lavande). -#}
 {% block corps %}
 <div class="split">
-  {% include "public/_cote.html" %}
   <main class="volet" id="contenu" tabindex="-1">
-    <div class="boite pile">
-      <a class="marque marque-mobile" href="{{ url_for('auth.index') }}"><span class="logo">{{ i('logo') }}</span><span>État civil en ligne</span></a>
-      {{ messages_en_page(messages.erreurs) }}
-      {% block contenu %}{% endblock %}
+    <div class="volet-entete">
+      <span class="volet-filigrane" aria-hidden="true">{{ symbole('blanc', 360) }}</span>
+      <span class="volet-filigrane volet-filigrane-2" aria-hidden="true">{{ symbole('blanc', 260) }}</span>
+      <div class="volet-tete">
+        <a class="marque marque-public" href="{{ url_for('auth.index') }}">
+          <span class="logo-bureau">{{ logo() }}</span><span class="logo-mobile">{{ logo(variante='blanc', taille=34) }}</span>
+        </a>
+        {% block lien_tete %}{% endblock %}
+      </div>
+      {% if self.intro()|trim %}<div class="intro">{% block intro %}{% endblock %}</div>{% endif %}
     </div>
+    <div class="volet-corps">
+      <div class="boite pile">
+        {{ messages_en_page(messages.erreurs) }}
+        {% block contenu %}{% endblock %}
+      </div>
+    </div>
+    <p class="volet-pied">{% block pied %}Aucun paiement en ligne : les formalités financières se font au centre d'état civil.{% endblock %}</p>
   </main>
+  <aside class="art" aria-label="Présentation du service">
+    <span class="art-filigrane art-filigrane-1" aria-hidden="true">{{ symbole('blanc', 620) }}</span>
+    <span class="art-filigrane art-filigrane-2" aria-hidden="true">{{ symbole('blanc', 440) }}</span>
+    <div class="art-titre">
+      <h2>{% block art_titre %}Vos actes de naissance et de mariage, suivis en ligne.{% endblock %}</h2>
+      <p>{% block art_texte %}Demande, rendez-vous, validation, téléchargement : tout au même endroit.{% endblock %}</p>
+    </div>
+  </aside>
 </div>
 {% endblock %}

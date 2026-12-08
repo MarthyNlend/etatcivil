@@ -12,6 +12,7 @@
   --texte: #17161f; --texte-2: #57556a; --bord: #ececf1; --fond: #f7f7fa; --blanc: #fff;
   --vert: #0f7b4b; --vert-clair: #e3f5ec; --rouge: #b42318; --rouge-clair: #fdecea;
   --orange: #9a5b00; --orange-clair: #fff4e0; --bleu: #1d5fbf; --bleu-clair: #e6effc; --gris-clair: #eaeaef;
+  --menthe: #5ee0a8; --menthe-pale: #c9f3e0; --lavande-pale: #e4dcff;
   --rayon: 14px; --ombre: 0 1px 2px rgba(23,22,31,.06), 0 4px 16px rgba(23,22,31,.06);
   --police: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -28,7 +29,13 @@ p { margin: 0 0 12px; }
 .muted { color: var(--texte-2); }
 .petit { font-size: 14px; }
 .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; overflow-wrap: anywhere; }
-svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* Icônes (app/icones.py) : trait de 2 px sur grille de 24, forme principale en currentColor, accent menthe.
+   Dans un message d'erreur, d'alerte ou de succès, l'accent reprend la couleur du message. */
+svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; overflow: visible; --accent-icone: var(--menthe); }
+svg.i * { transform-box: fill-box; transform-origin: center; }
+svg.i .m { stroke: var(--accent-icone); }
+svg.i .mf { fill: var(--accent-icone); stroke: none; }
+:is(.message-page, .erreur-champ, .encadre.alerte, .modale-icone.ERREUR, .modale-icone.SUCCES, .modale-icone.ALERTE, .btn.danger) svg.i { --accent-icone: currentColor; }
 :focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lien-evitement { position: absolute; left: -999px; top: 8px; background: var(--blanc); padding: 10px 14px; z-index: 100; }
@@ -132,9 +139,8 @@ a.ligne:hover { background: #faf9ff; }
 /* ---- Mise en page ------------------------------------------------------ */
 .app { min-height: 100vh; }
 .entete { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--blanc); border-bottom: 1px solid var(--bord); min-height: 60px; }
-.marque { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--texte); font-weight: 700; flex: 1; min-width: 0; }
-.marque .logo { width: 40px; height: 40px; border-radius: 12px; background: var(--violet); color: var(--blanc); display: flex; align-items: center; justify-content: center; flex: none; }
-.marque small { display: block; font-weight: 500; font-size: 12px; color: var(--texte-2); }
+.marque { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--texte); flex: 1; min-width: 0; }
+.marque:hover { color: var(--texte); }
 .pastille { position: absolute; top: 4px; right: 2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 9999px; background: var(--rouge); color: var(--blanc); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .pastille[hidden] { display: none; }
 main.contenu { padding: 20px 16px 110px; max-width: 1040px; margin: 0 auto; }
@@ -194,10 +200,6 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
 .toast .t-corps { flex: 1; font-size: 15px; } .toast .t-corps strong { display: block; }
 .toast .btn-icone { color: var(--blanc); width: 36px; height: 36px; } .toast .btn-icone:hover { background: rgba(255,255,255,.12); }
 .toast a { color: #cfc2ff; }
-.split { min-height: 100vh; display: flex; }
-.split .cote { display: none; }
-.split .volet { flex: 1; display: flex; justify-content: center; padding: 40px 20px; }
-.split .boite { width: 100%; max-width: 440px; }
 
 @media (min-width: 600px) {
   .grille-2 { grid-template-columns: 1fr 1fr; }
@@ -213,8 +215,6 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
   .app .entete .marque { visibility: hidden; }
   main.contenu { padding: 28px 32px 48px; }
   .toasts { bottom: 24px; }
-  .split .cote { display: flex; flex: 0 0 42%; flex-direction: column; justify-content: space-between; gap: 40px; padding: 56px; background: var(--violet); color: var(--blanc); }
-  .split .volet { align-items: center; }
   .stepper-grille { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: start; }
   .etapes-liste { display: block; position: sticky; top: 80px; }
   .stepper-nav { position: static; background: none; }
@@ -255,12 +255,6 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
 .stepper-entete { display: flex; gap: 8px; align-items: center; }
 .stepper-entete h1 { margin: 0; font-size: 22px; }
 .btn.inactif, a.btn[aria-disabled="true"] { opacity: .55; pointer-events: none; }
-.cote-marque { display: flex; align-items: center; gap: 12px; font-size: 17px; }
-.cote-marque .logo { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
-.split .cote h2 { font-size: 32px; line-height: 1.3; margin: 0; }
-.split .cote .petit { opacity: .9; }
-.split .marque-mobile { flex: none; margin-bottom: 8px; }
-@media (min-width: 840px) { .split .marque-mobile { display: none; } }
 
 /* Grilles adaptatives (remplacent les grilles définies en ligne) */
 .grille-auto { display: grid; gap: 16px; }
@@ -416,7 +410,7 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
 /* Pages publiques */
 .centre { text-align: center; }
 .retour-lien { margin-left: -12px; align-self: flex-start; }
-.stepper-public { margin: 0; } .stepper-public .etape-titre { margin: 2px 0 0; font-size: 19px; }
+
 .boite-etroite { max-width: 520px; }
 .encadre svg, .message-page svg { vertical-align: -4px; flex: none; }
 .sans-marge { margin: 0; }
@@ -518,15 +512,223 @@ html:has(dialog.modale-detail:modal) { overflow: hidden; }          /* la liste 
    Bouton envoyé : rouet et libellé d'attente ; autres boutons du formulaire neutralisés (double envoi
    bloqué). Changement de page : barre indéterminée en haut de l'écran. Avec « mouvement réduit », les
    animations sont coupées mais l'état reste visible (libellé, barre fixe). */
-.rouet { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: rotation .7s linear infinite; }
-@keyframes rotation { to { transform: rotate(360deg); } }
+/* Rouet compact (maquette « Logo animé », version bouton) : les deux bras du symbole, rotation de 0,9 s. */
+.rouet { width: 20px; height: 20px; flex: 0 0 auto; display: block; }
+.rouet path { fill: none; stroke-width: 17; stroke-linecap: round; }
+.rouet .s1 { stroke: currentColor; } .rouet .s2 { stroke: var(--menthe); }
+.btn.danger .rouet .s2 { stroke: currentColor; opacity: .55; }
+.rouet g { transform-box: view-box; transform-origin: 50px 50px; animation: ic-tour .9s linear infinite; }
 .btn.en-cours { cursor: progress; }
 .btn[aria-disabled="true"] { pointer-events: none; opacity: .72; }
 form[aria-busy="true"] { cursor: progress; }
 .barre-chargement { position: fixed; z-index: 200; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .barre-chargement::before { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: var(--violet); border-radius: 0 3px 3px 0; animation: barre-indeterminee 1.1s ease-in-out infinite; }
-html.navigation-en-cours .barre-chargement { opacity: 1; }
+html.navigation-en-cours .barre-chargement { opacity: 1; transition-delay: .5s; }   /* rien avant 500 ms */
 html.navigation-en-cours { cursor: progress; }
 @keyframes barre-indeterminee { to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .barre-chargement::before { left: 0; width: 100%; } }
 @media print { .barre-chargement { display: none; } }
+
+/* ---- Marque (maquette « Système de logo ») -------------------------------
+   Symbole : deux bras en arc, deux têtes rondes ; épaisseur 17 sur une grille de 100. Variantes : couleur
+   (fond clair), blanc (fond lavande), noir, pâle (filigrane). Logotype « état civil » en graisse 800,
+   approche resserrée ; sous-titre « en ligne » ou nom de l'espace. Zone de protection : une tête (x). */
+.symbole { flex: none; display: block; --s1: var(--violet); --s2: var(--menthe); }
+.symbole-blanc { --s1: var(--blanc); }
+.symbole-noir { --s1: var(--texte); --s2: #85839a; }
+.symbole-pale { --s1: var(--lavande-pale); --s2: var(--menthe-pale); }
+.symbole .bras { fill: none; stroke-width: 17; stroke-linecap: round; }
+.symbole .bras.s1 { stroke: var(--s1); } .symbole .bras.s2 { stroke: var(--s2); }
+.symbole .tete.s1 { fill: var(--s1); } .symbole .tete.s2 { fill: var(--s2); }
+.logotype { display: flex; flex-direction: column; min-width: 0; font-size: 18px; line-height: 20px; font-weight: 800; letter-spacing: -.03em; }
+.logotype small { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0; color: var(--violet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Logo animé (maquette « Logo animé de chargement ») : les bras se tracent (0,9 s), les têtes apparaissent
+   avec un léger rebond, puis le symbole tourne par demi-tours avec une pause (boucle de 2,6 s). */
+.symbole-anime .bras { stroke-dasharray: 100; stroke-dashoffset: 100; animation: symbole-trace .9s cubic-bezier(.2,0,0,1) .1s forwards; }
+.symbole-anime .tete { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: symbole-tete .45s cubic-bezier(.34,1.56,.64,1) .7s forwards; }
+.symbole-anime .rotation-symbole { transform-box: view-box; transform-origin: 50px 50px; animation: symbole-demi-tours 2.6s cubic-bezier(.2,0,0,1) 1.15s infinite; }
+@keyframes symbole-trace { to { stroke-dashoffset: 0; } }
+@keyframes symbole-tete { to { transform: scale(1); } }
+@keyframes symbole-demi-tours { 0% { transform: rotate(0); } 30%, 50% { transform: rotate(180deg); } 80%, 100% { transform: rotate(360deg); } }
+@keyframes symbole-respiration { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .5; transform: scale(.92); } }
+
+/* Écran de démarrage (maquette « Écran de démarrage ») : au premier affichage de la session sur téléphone,
+   et pendant la connexion si la réponse dépasse 500 ms. Classe posée par le script en tête de page. */
+.ecran-demarrage { display: none; position: fixed; inset: 0; z-index: 300; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  background: var(--violet); color: var(--blanc); transition: opacity .3s cubic-bezier(.2,0,0,1); }
+html.demarrage .ecran-demarrage, .ecran-demarrage.visible { display: flex; }
+html.demarrage { overflow: hidden; }
+.ecran-demarrage.sortie { opacity: 0; }
+.ecran-demarrage .logotype { align-items: center; font-size: 44px; line-height: 48px; letter-spacing: -.045em;
+  opacity: 0; transform: translateY(8px); animation: demarrage-entree .6s cubic-bezier(.2,0,0,1) .9s forwards; }
+.ecran-demarrage .logotype small { font-size: 17px; line-height: 24px; color: var(--menthe-pale); }
+.ecran-demarrage-statut { position: absolute; bottom: calc(56px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--lavande-pale);
+  opacity: 0; animation: demarrage-entree .6s cubic-bezier(.2,0,0,1) 1.4s forwards; }
+@keyframes demarrage-entree { to { opacity: 1; transform: none; } }
+@media print { .ecran-demarrage { display: none !important; } }
+
+/* Micro-animations des icônes (maquette « Icônes animées ») : jouées au survol ou au focus de l'élément
+   interactif qui les porte, jamais en boucle à côté du contenu. Courbe principale cubic-bezier(.2,0,0,1). */
+@keyframes ic-pop { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.35); } }
+@keyframes ic-pivot { 0%, 40% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+@keyframes ic-rebond { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-2.5px); } }
+@keyframes ic-joint-g { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1.5px); } }
+@keyframes ic-joint-d { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-1.5px); } }
+@keyframes ic-balance { 0%, 55%, 100% { transform: rotate(0); } 10% { transform: rotate(14deg); } 20% { transform: rotate(-11deg); } 30% { transform: rotate(7deg); } 40% { transform: rotate(-3deg); } }
+@keyframes ic-sceau { 0%, 100% { transform: scale(1); opacity: 1; } 20% { transform: scale(1.6); opacity: 0; } 45% { transform: scale(.9); opacity: 1; } 60% { transform: scale(1); } }
+@keyframes ic-trace { 0%, 100% { stroke-dashoffset: 0; } 10% { stroke-dashoffset: 16; } 55% { stroke-dashoffset: 0; } }
+@keyframes ic-tremble { 0%, 60%, 100% { transform: translateX(0); } 10%, 30% { transform: translateX(-1.2px); } 20%, 40% { transform: translateX(1.2px); } }
+@keyframes ic-descente { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
+@keyframes ic-ecriture { 0%, 100% { opacity: 1; transform: none; } 15% { opacity: 0; transform: translateX(-2px); } 50% { opacity: 1; transform: none; } }
+@keyframes ic-arrivee { 0%, 100% { transform: none; opacity: 1; } 15% { transform: translateX(3px); opacity: 0; } 55% { transform: none; opacity: 1; } }
+@keyframes ic-ecart-g { 0%, 30%, 100% { transform: translateX(0); } 60%, 80% { transform: translateX(-2.5px); } }
+@keyframes ic-ecart-d { 0%, 30%, 100% { transform: translateX(0); } 60%, 80% { transform: translateX(2.5px); } }
+@keyframes ic-tour { to { transform: rotate(360deg); } }
+@keyframes ic-sortie { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2.5px); } }
+@keyframes ic-loupe { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i {
+  --ic-courbe: cubic-bezier(.2,0,0,1); }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-pop { animation: ic-pop 1.8s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-spin { animation: ic-pivot 1.8s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-bounce { animation: ic-rebond 1.4s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-jl { animation: ic-joint-g 2s ease-in-out infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-jr { animation: ic-joint-d 2s ease-in-out infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-swing { animation: ic-balance 2s ease-in-out infinite; transform-origin: 50% 8%; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-stamp { animation: ic-sceau 2.2s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-draw { stroke-dasharray: 16; animation: ic-trace 2s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-shake { animation: ic-tremble 1.8s ease-in-out infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-drop { animation: ic-descente 1.4s ease-in-out infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-fade { animation: ic-ecriture 2s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-fade2 { animation: ic-ecriture 2s var(--ic-courbe) .25s infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-in { animation: ic-arrivee 2s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-al { animation: ic-ecart-g 2.4s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-ar { animation: ic-ecart-d 2.4s var(--ic-courbe) infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-turn { animation: ic-tour 3s linear infinite; transform-box: view-box; transform-origin: 12px 12px; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-out { animation: ic-sortie 1.4s ease-in-out infinite; }
+:is(a, button, summary, label):is(:hover, :focus-visible) svg.i .x-wig { animation: ic-loupe 1.6s ease-in-out infinite; }
+
+/* Mouvement réduit : icônes figées ; le logo animé et le rouet passent en « respiration » (fondu de 2 s). */
+@media (prefers-reduced-motion: reduce) {
+  svg.i * { animation: none !important; }
+  .symbole-anime .bras { animation: none; stroke-dashoffset: 0; }
+  .symbole-anime .tete { animation: none; transform: none; }
+  .symbole-anime .rotation-symbole, .rouet g { animation: symbole-respiration 2s ease-in-out infinite; }
+  .ecran-demarrage .logotype, .ecran-demarrage-statut { animation: none; opacity: 1; transform: none; }
+}
+
+/* ---- Pages publiques : connexion, inscription (maquettes « Nouvelle connexion ») -------------------
+   Téléphone d'abord : en-tête lavande (logo blanc, titre, étape) puis feuille blanche arrondie qui le
+   recouvre de 28 px. À partir de 840 px : volet du formulaire à gauche, panneau lavande illustré à droite
+   (54 %), l'en-tête redevient transparent et ses éléments se placent dans la grille du volet. */
+.split { min-height: 100vh; min-height: 100dvh; display: flex; background: var(--blanc); }
+.split .volet { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.volet-entete { position: relative; overflow: hidden; background: var(--violet); color: var(--blanc); padding: 20px 20px 52px; display: flex; flex-direction: column; gap: 22px; }
+.volet-filigrane { position: absolute; right: -120px; top: -110px; opacity: .16; line-height: 0; pointer-events: none; }
+.volet-filigrane-2 { right: auto; top: auto; left: -90px; bottom: -150px; opacity: .1; }
+.volet-tete, .intro { position: relative; }
+.volet-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.marque-public { flex: none; }
+.marque-public .logo-bureau { display: none; }
+.marque-public .logo-mobile, .marque-public .logo-bureau { align-items: center; gap: 10px; }
+.marque-public .logo-mobile { display: flex; color: var(--blanc); }
+.marque-public .logo-mobile .logotype small { color: var(--menthe-pale); }
+.marque-public:hover { color: inherit; }
+.retour-public { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.16); color: var(--blanc); display: flex; align-items: center; justify-content: center; order: -1; }
+.retour-public:hover { background: rgba(255,255,255,.26); color: var(--blanc); }
+.volet-tete:has(.retour-public) .marque-public { display: none; }
+.lien-tete { font-size: 14px; color: var(--texte-2); }
+.lien-tete a { font-weight: 700; text-decoration: none; }
+.lien-tete a { min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 839px) { .volet-entete .lien-tete a { color: var(--blanc); font-weight: 600; } }
+.formulaire-public .stepper-nav { background: var(--blanc); }
+.intro { display: flex; flex-direction: column; gap: 8px; }
+.intro h1 { margin: 0; font-size: 34px; line-height: 40px; font-weight: 800; letter-spacing: -.035em; }
+.intro p { margin: 0; font-size: 15px; line-height: 22px; color: var(--lavande-pale); }
+.volet-corps { position: relative; flex: 1; margin-top: -28px; background: var(--blanc); border-radius: 28px 28px 0 0; padding: 28px 20px 16px; }
+.split .boite { width: 100%; max-width: 480px; margin: 0 auto; }
+.volet-pied { margin: 0; padding: 0 20px 24px; font-size: 12px; line-height: 16px; color: var(--texte-2); text-align: center; background: var(--blanc); }
+.split .art { display: none; }
+
+/* En-tête d'étapes de l'inscription : barre segmentée (menthe sur lavande au téléphone). */
+.entete-etapes { display: flex; flex-direction: column; gap: 8px; }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.segments span { height: 4px; border-radius: 9999px; background: rgba(255,255,255,.3); transition: background .3s cubic-bezier(.2,0,0,1); }
+.segments span.faite { background: var(--menthe); }
+.etape-ligne { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--lavande-pale); }
+.etape-suivantes { display: none; }
+
+/* Champs des pages publiques : libellé discret, champ gris clair de 52 px. */
+.formulaire-public .champ { gap: 6px; margin-bottom: 16px; }
+.formulaire-public .champ > label, .formulaire-public .champ > legend { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--texte-2); padding: 0; }
+.formulaire-public .champ input:not([type="radio"]):not([type="checkbox"]) { min-height: 52px; border: 1px solid var(--bord); border-radius: 14px; background: #f6f6f8; font-size: 15px; padding: 0 16px; }
+.formulaire-public .champ input:focus { background: var(--blanc); }
+.formulaire-public .champ.invalide input { background: var(--blanc); border: 1.5px solid var(--rouge); }
+.formulaire-public .btn { min-height: 52px; }
+.formulaire-public .mdp input { padding-right: 56px; }
+.formulaire-public .mdp button { top: 4px; right: 4px; color: var(--texte-2); border-radius: 12px; }
+.grille-public { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 14px; }
+/* Choix segmenté (Femme / Homme) : de vrais boutons radio, restylés. */
+.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #f6f6f8; }
+.segment label { position: relative; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--texte-2); cursor: pointer; }
+.segment input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.segment label:has(input:checked) { background: var(--blanc); color: var(--texte); box-shadow: 0 1px 3px rgba(10,10,18,.12); }
+.segment label:has(input:focus-visible) { outline: 3px solid var(--violet); outline-offset: 2px; }
+.champ.invalide .segment { box-shadow: inset 0 0 0 1.5px var(--rouge); }
+
+.separateur-texte { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; color: #85839a; font-size: 13px; }
+.separateur-texte::before, .separateur-texte::after { content: ""; flex: 1; height: 1px; background: var(--bord); }
+.btn.neutre { background: var(--gris-clair); color: var(--texte); }
+.btn.neutre:hover { background: #dcdce3; color: var(--texte); }
+.lien-fort { font-weight: 700; text-decoration: none; }
+.masque-telephone { display: none !important; }
+
+@media (min-width: 600px) {
+  .grille-public { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grille-public > .pleine-largeur { grid-column: 1 / -1; }
+}
+@media (min-width: 840px) {
+  .masque-telephone { display: revert !important; }
+  .seulement-telephone { display: none !important; }
+  .split { padding: 16px; gap: 16px; }
+  /* Le volet devient une grille : en-tête en haut, titre et formulaire centrés, mention en bas. */
+  .split .volet { flex: 1 1 480px; display: grid; grid-template-rows: auto 1fr auto auto 1fr auto; padding: 16px 32px; }
+  .volet-entete { display: contents; }
+  .volet-filigrane { display: none; }
+  .volet-tete { grid-row: 1; color: var(--texte); }
+  .marque-public .logo-bureau { display: flex; }
+  .marque-public .logo-mobile { display: none; }
+  .volet-tete:has(.retour-public) .marque-public { display: flex; }
+  .intro { grid-row: 3; width: 100%; max-width: 480px; margin: 32px auto 28px; }
+  .formulaire-public .stepper-nav .btn { flex: 1; }
+  .intro h1 { font-size: 44px; line-height: 50px; color: var(--texte); }
+  .intro p { color: var(--texte-2); }
+  .volet-corps { grid-row: 4; margin: 0; padding: 0; border-radius: 0; }
+  .volet-pied { grid-row: 6; padding: 24px 0 8px; text-align: left; }
+  .segments span { background: var(--gris-clair); }
+  .segments span.faite { background: var(--violet); }
+  .etape-ligne { font-size: 12px; color: var(--texte-2); }
+  .etape-ligne .etape-titre { color: var(--texte); }
+  .etape-suivantes { display: inline; }
+  .entete-etapes { margin-top: 14px; }
+  .split .art { display: block; flex: 0 1 54%; position: sticky; top: 16px; height: calc(100vh - 32px); min-height: 420px; overflow: hidden; border-radius: 28px; background: var(--violet); color: var(--blanc); }
+  .art-filigrane { position: absolute; line-height: 0; pointer-events: none; }
+  .art-filigrane-1 { right: -180px; top: -160px; opacity: .16; }
+  .art-filigrane-2 { left: -140px; bottom: -200px; opacity: .1; }
+  .art-titre { position: absolute; left: 48px; right: 48px; bottom: 48px; display: flex; flex-direction: column; gap: 10px; }
+  .art-titre h2 { margin: 0; font-size: 36px; line-height: 42px; font-weight: 800; letter-spacing: -.03em; }
+  .art-titre p { margin: 0; font-size: 15px; line-height: 22px; color: var(--lavande-pale); }
+}
+@media (min-width: 1200px) { .split .volet { padding: 16px 48px; } }
+
+/* ---- Incidents (espace du super administrateur) ---------------------------------------------------- */
+.definitions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 16px; margin: 0; }
+.definitions dt { font-size: 13px; font-weight: 600; color: var(--texte-2); margin-top: 8px; }
+.definitions dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 600px) { .definitions { grid-template-columns: 130px minmax(0, 1fr); } .definitions dt { margin-top: 0; } }
+.pile-appels { margin: 12px 0 0; padding: 14px 16px; max-height: 420px; overflow: auto; background: var(--texte); color: #ece9ff;
+  border-radius: 12px; font: 13px/1.55 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; white-space: pre; tab-size: 4; }
+.pile-badges { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.reference-incident { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.reference-incident code { font-size: 16px; padding: 4px 10px; border-radius: 8px; background: var(--violet-clair); color: var(--violet-fonce); }
+.tableau-incidents td:first-child { white-space: nowrap; }
