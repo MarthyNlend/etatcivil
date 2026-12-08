@@ -11,7 +11,7 @@
   <title>{% block titre %}État civil en ligne{% endblock %} – État civil en ligne</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {#- Écran de démarrage : une fois par session, sur téléphone ; posé avant le premier rendu. -#}
-  <script>try{if(!sessionStorage.getItem("ec-demarrage")&&matchMedia("(max-width: 839px)").matches){sessionStorage.setItem("ec-demarrage","1");document.documentElement.classList.add("demarrage")}}catch(e){}</script>
+  <script nonce="{{ csp_nonce() }}">try{if(!sessionStorage.getItem("ec-demarrage")&&matchMedia("(max-width: 839px)").matches){sessionStorage.setItem("ec-demarrage","1");document.documentElement.classList.add("demarrage")}}catch(e){}</script>
 </head>
 <body data-connecte="{{ '1' if user else '0' }}">
 <div class="ecran-demarrage" id="ecran-demarrage" aria-hidden="true">

@@ -52,7 +52,7 @@
 
   /** Modale bloquante : refus d'une règle, confirmation d'une action irréversible.
    *  Renvoie une promesse résolue avec la valeur du bouton choisi (false si Échap). */
-  function modale({ titre, message = "", html = "", niveau = "INFO", boutons }) {
+  function modale({ titre, message = "", niveau = "INFO", boutons }) {
     return new Promise((resoudre) => {
       const d = document.createElement("dialog");
       d.className = "modale";
@@ -62,7 +62,7 @@
       d.innerHTML = `<div class="modale-corps">
           <div class="modale-icone ${niveau}">${icone(nomIcone)}</div>
           <h2 id="modale-titre">${esc(titre)}</h2>
-          ${message ? `<p>${esc(message)}</p>` : ""}${html}
+          ${message ? `<p>${esc(message)}</p>` : ""}
           <div class="boutons">${boutons.map((b, i) =>
             `<button type="button" class="btn ${b.classe || (i === 0 ? "" : "secondaire")}" data-i="${i}">${esc(b.libelle)}</button>`).join("")}</div>
         </div>`;

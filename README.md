@@ -210,6 +210,15 @@ contrôle des rôles sur chaque route, fichiers déposés contrôlés (extension
 aléatoire hors du dossier public, accès aux actes limité aux personnes concernées et aux agents (chaque
 consultation ou téléchargement par un agent est journalisé : `ACTE_CONSULTE`, `ACTE_TELECHARGE`).
 
+En-têtes de sécurité sur chaque réponse (`tests/test_securite.py`) :
+- politique de sécurité du contenu :
+  - toutes les ressources viennent de l'application, aucune ressource tierce n'est chargée ;
+  - un script n'est exécuté que s'il provient de l'application ou porte le jeton à usage unique de la réponse, ce qui bloque un éventuel script injecté ;
+  - aucun encadrement de la page par un autre site ;
+- `X-Content-Type-Options: nosniff` et `X-Frame-Options: DENY` ;
+- `Referrer-Policy: same-origin` : le jeton du lien de vérification d'un acte ne part jamais vers un autre site ;
+- cookie de session `Secure` dès que `BASE_URL` commence par `https://`.
+
 Codes de retour conformes au tableau 3.6 du cahier des charges (vérifiés par `tests/test_routes.py`) : connexion
 refusée **401** ; dépôt d'un justificatif avec fichier non conforme **400**, sur le mariage d'un tiers **403** ;
 traitement d'un justificatif sans la permission RG11 **403** ; création d'un agent **302** puis page des

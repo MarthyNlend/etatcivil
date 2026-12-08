@@ -3,6 +3,7 @@
 Trois espaces : citoyen, agent d'état civil, super administrateur.
 """
 import os
+import secrets
 from pathlib import Path
 
 from flask import g, render_template
@@ -25,6 +26,39 @@ def _messages_serveur(flashs):
         niveau = NIVEAUX_FLASH.get(categorie, "INFO")
         (erreurs if niveau in ("ERREUR", "ALERTE") else toasts).append({"titre": message, "niveau": niveau})
     return {"toasts": toasts, "erreurs": erreurs}
+
+
+def csp_nonce():
+    """Jeton à usage unique autorisant le seul script en ligne de la page (écran de démarrage)."""
+    if "csp_nonce" not in g:
+        g.csp_nonce = secrets.token_urlsafe(16)
+    return g.csp_nonce
+
+
+def _entetes_securite(reponse):
+    """Défense en profondeur contre l'injection de script, l'encadrement et la fuite du référent.
+
+    Aucune ressource tierce : tout est servi par l'application. Les attributs « style » restent permis
+    (mise en forme calculée par les gabarits) ; aucun script en ligne n'est exécuté sans le jeton."""
+    reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
+    reponse.headers.setdefault("X-Frame-Options", "DENY")
+    # Le lien de vérification d'un acte porte un jeton : il ne doit jamais partir vers un autre site.
+    reponse.headers.setdefault("Referrer-Policy", "same-origin")
+    reponse.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+    if reponse.mimetype == "text/html":
+        reponse.headers.setdefault("Content-Security-Policy", "; ".join([
+            "default-src 'self'",
+            f"script-src 'self' 'nonce-{csp_nonce()}'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]))
+    return reponse
 
 
 def _seuil_majorite_valide(valeur):
@@ -64,6 +98,10 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    # Déployée en HTTPS, le cookie de session ne doit jamais circuler en clair.
+    app.config.setdefault("SESSION_COOKIE_SECURE", False)
+    if str(app.config["BASE_URL"]).startswith("https://"):
+        app.config["SESSION_COOKIE_SECURE"] = True
     app.config["AGE_MAJORITE"] = _seuil_majorite_valide(app.config["AGE_MAJORITE"])
     app.config["SQLALCHEMY_ENGINE_OPTIONS"].setdefault("hide_parameters", True)
     configurer_journalisation(app)
@@ -79,7 +117,9 @@ def create_app(config=None):
             signer_actes_existants()
 
     app.before_request(verifier_csrf)
-    app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES, trace_icone=icones.trace_icone,
+    app.after_request(_entetes_securite)
+    app.jinja_env.globals.update(csrf_token=csrf_token, csp_nonce=csp_nonce, centres=utils.CENTRES,
+                                 trace_icone=icones.trace_icone,
                                  symbole=icones.symbole, ICONES=icones.ICONES)
     for nom, fonction in {
         "date_fr": utils.date_fr, "heure_fr": utils.heure_fr, "datetime_fr": utils.datetime_fr,

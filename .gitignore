@@ -5,6 +5,15 @@ venv/
 instance/
 .idea/
 *.pem
+# Secrets et configuration locale : jamais dans le dépôt
+.env
+.env.*
+!.env.example
+*.key
+# Bases de données locales
+*.db
+*.sqlite
+*.sqlite3
 # Mesure de couverture (produite à chaque exécution)
 .coverage
 htmlcov/

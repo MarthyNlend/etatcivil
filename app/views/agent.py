@@ -11,18 +11,25 @@ from ..security import role_requis, utilisateur_courant
 from ..services import (ErreurMetier, actualiser_actes_apres_justificatif, journaliser, notifier, ouvrir_creneaux,
                         rejeter_demande, rendre_disponible, valider_dossier, verifier_formalites)
 from ..utils import parse_date, parse_heure, texte
+from .auth import chemin_interne
 
 bp = Blueprint("agent", __name__)
 POUR_PAGE = 10
+MOTIF_MAX = 400          # comme l'attribut maxlength des formulaires de rejet
 
 
 def _agent():
     return utilisateur_courant()
 
 
+def _motif():
+    """Motif de rejet saisi par l'agent, borné : il est notifié au citoyen et journalisé."""
+    return (request.form.get("motif") or "")[:MOTIF_MAX]
+
+
 def _retour(defaut):
     cible = request.form.get("retour", "")
-    return cible if cible.startswith("/agent/") else defaut
+    return cible if cible.startswith("/agent/") and chemin_interne(cible) else defaut
 
 
 # ----------------------------------------------------------------------------
@@ -120,7 +127,7 @@ def disponible(demande_id):
 @bp.route("/demandes/<int:demande_id>/rejeter", methods=["POST"])
 @role_requis(AgentEtatCivil)
 def rejeter(demande_id):
-    motif = request.form.get("motif", "")
+    motif = _motif()
     return _action_demande(demande_id, lambda d, a: rejeter_demande(d, a, motif),
                            "La demande {ref} a été rejetée.")
 
@@ -255,7 +262,7 @@ def justificatif_traiter(justificatif_id):
                              "INFO", url_for("citoyen.situation"))
             message = "Justificatif validé : le mariage est dissous et les conjoints sont libérés du blocage."
         elif decision == "rejeter":
-            j.rejeter(agent, request.form.get("motif", ""))
+            j.rejeter(agent, _motif())
             journaliser(agent, "JUSTIFICATIF_REJETE", f"{j.type.name} · mariage {j.mariage.numero}")
             notifier(j.deposant, "Justificatif rejeté", f"Votre justificatif pour le mariage {j.mariage.numero} "
                      f"est rejeté : {j.motif_rejet}", "ERREUR", url_for("citoyen.justificatifs"))
@@ -309,7 +316,7 @@ def rattachement_traiter(rattachement_id):
                      "vos actes sont maintenant accessibles.", "SUCCES", url_for("citoyen.actes"))
             message = "Rattachement confirmé : le citoyen accède maintenant à son dossier et à ses actes."
         elif decision == "rejeter":
-            r.rejeter(agent, request.form.get("motif", ""))
+            r.rejeter(agent, _motif())
             journaliser(agent, "RATTACHEMENT_REJETE", f"{r.citoyen.login} · {r.motif_rejet[:100]}")
             notifier(r.citoyen, "Rattachement refusé", f"Motif : {r.motif_rejet}", "ERREUR", url_for("citoyen.profil"))
             message = "Rattachement refusé. Le motif sera visible par le citoyen."
