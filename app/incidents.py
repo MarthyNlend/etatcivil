@@ -52,7 +52,14 @@ CODES_HTTP_SURVEILLES = {400: "Requête invalide", 403: "Accès refusé", 405: "
                          413: "Fichier trop volumineux", 404: "Lien interne cassé"}
 MAX_OCCURRENCES = 100              # historique conservé par incident
 MAX_PILE = 20_000                  # caractères
-QUOTA_NAVIGATEUR = (20, 600)       # au plus 20 signalements navigateur par session et par 10 minutes
+# Signalements des navigateurs : point d'entrée ouvert aux visiteurs non connectés, donc borné côté serveur
+# (jamais dans la session : elle est conservée dans un cookie que le client peut rejouer).
+QUOTA_NAVIGATEUR = (20, 600)                # par adresse IP : 20 signalements par 10 minutes
+PLAFOND_NOUVEAUX_NAVIGATEUR = (30, 3600)    # toutes adresses : 30 nouveaux incidents navigateur par heure
+PLAFOND_OCCURRENCES_NAVIGATEUR = (300, 600)  # toutes adresses : 300 occurrences navigateur par 10 minutes
+MAX_ADRESSES_SUIVIES = 10_000               # mémoire du quota par adresse
+CLE_DEBORDEMENT = "PLAFOND_NAVIGATEUR"
+TYPE_DEBORDEMENT = "Signalements en excès"
 ALPHABET_REFERENCE = string.ascii_uppercase.replace("O", "").replace("I", "") + "23456789"
 
 journal_interne = logging.getLogger("etatcivil.incidents")   # hors du journaliseur capturé
@@ -353,13 +360,55 @@ def _route_de(url):
         return "page inconnue"
 
 
-def signaler_navigateur(donnees):
-    """Erreur JavaScript remontée par app.js. Données réduites et tronquées ; quota par session."""
+def _quota_adresse_atteint():
+    """Fenêtre glissante par adresse IP, tenue en mémoire du processus (verrou : serveurs à fils multiples).
+
+    Avec plusieurs processus, chacun tient sa fenêtre : les plafonds globaux, lus en base, bornent le total."""
+    etat = current_app.extensions.setdefault("quota_incidents_navigateur",
+                                             {"verrou": threading.Lock(), "fenetres": {}})
+    maximum, duree = QUOTA_NAVIGATEUR
     maintenant = datetime.now().timestamp()
-    fenetre = [t for t in session.get("_quota_incidents", []) if maintenant - t < QUOTA_NAVIGATEUR[1]]
-    if len(fenetre) >= QUOTA_NAVIGATEUR[0]:
+    adresse = request.remote_addr or "inconnue"
+    with etat["verrou"]:
+        fenetres = etat["fenetres"]
+        fenetre = [t for t in fenetres.get(adresse, ()) if maintenant - t < duree]
+        if len(fenetre) >= maximum:
+            fenetres[adresse] = fenetre
+            return True
+        if adresse not in fenetres and len(fenetres) >= MAX_ADRESSES_SUIVIES:
+            for cle in [c for c, ts in fenetres.items() if not ts or maintenant - ts[-1] >= duree]:
+                del fenetres[cle]
+            if len(fenetres) >= MAX_ADRESSES_SUIVIES:      # saturation par rotation d'adresses : refus
+                return True
+        fenetres[adresse] = fenetre + [maintenant]
+        return False
+
+
+def _plafond_occurrences_atteint():
+    maximum, duree = PLAFOND_OCCURRENCES_NAVIGATEUR
+    depuis = datetime.now() - timedelta(seconds=duree)
+    return (OccurrenceIncident.query.join(Incident)
+            .filter(Incident.origine == "NAVIGATEUR", OccurrenceIncident.date >= depuis)
+            .count()) >= maximum
+
+
+def _plafond_nouveaux_atteint():
+    maximum, duree = PLAFOND_NOUVEAUX_NAVIGATEUR
+    depuis = datetime.now() - timedelta(seconds=duree)
+    return (Incident.query.filter(Incident.origine == "NAVIGATEUR", Incident.premiere_occurrence >= depuis,
+                                  Incident.type_erreur != TYPE_DEBORDEMENT)
+            .count()) >= maximum
+
+
+def signaler_navigateur(donnees):
+    """Erreur JavaScript remontée par app.js. Données réduites et tronquées.
+
+    Trois bornes, toutes côté serveur : quota par adresse IP ; plafond global d'occurrences ; au-delà de
+    PLAFOND_NOUVEAUX_NAVIGATEUR nouveaux incidents par heure, les erreurs inédites sont regroupées dans un
+    incident unique « Signalements en excès », qui n'alerte qu'une fois. Une saturation volontaire ne peut
+    donc ni noyer les super administrateurs sous les notifications ni faire grossir les tables sans fin."""
+    if _quota_adresse_atteint() or _plafond_occurrences_atteint():
         return None
-    session["_quota_incidents"] = fenetre + [maintenant]
     message = _tronquer(donnees.get("message"), 500)
     source = _tronquer(donnees.get("source"), 200)
     if not message or message == "Script error." or source.startswith(("chrome-extension:", "moz-extension:",
@@ -371,10 +420,19 @@ def signaler_navigateur(donnees):
     type_erreur = _tronquer(donnees.get("type") or message.split(":", 1)[0], 120) or "Error"
     contexte = _contexte_requete()
     contexte["route"] = _route_de(_tronquer(donnees.get("page"), 300))
-    return signaler({"origine": "NAVIGATEUR", "gravite": "ERREUR", "type_erreur": type_erreur, "message": message,
-                     "lieu": f"{fichier}:{ligne}:{colonne}" if fichier else "",
-                     "cle": f"{type_erreur}|{fichier}|{ligne}|{message[:120]}",
-                     "point_entree": contexte["route"], "pile": _tronquer(donnees.get("pile"), 4000)}, contexte)
+    description = {"origine": "NAVIGATEUR", "gravite": "ERREUR", "type_erreur": type_erreur, "message": message,
+                   "lieu": f"{fichier}:{ligne}:{colonne}" if fichier else "",
+                   "cle": f"{type_erreur}|{fichier}|{ligne}|{message[:120]}",
+                   "point_entree": contexte["route"], "pile": _tronquer(donnees.get("pile"), 4000)}
+    deja_connu = Incident.query.filter_by(empreinte=empreinte(
+        "NAVIGATEUR", description["cle"], _tronquer(description["point_entree"], 200))).first() is not None
+    if not deja_connu and _plafond_nouveaux_atteint():
+        description = {"origine": "NAVIGATEUR", "gravite": "ERREUR", "type_erreur": TYPE_DEBORDEMENT,
+                       "message": _tronquer(f"Plus de {PLAFOND_NOUVEAUX_NAVIGATEUR[0]} nouvelles erreurs navigateur "
+                                            f"en une heure : les suivantes sont regroupées ici (saturation "
+                                            f"possible). Dernière reçue : {message}", 500),
+                       "lieu": "", "cle": CLE_DEBORDEMENT, "point_entree": "/incidents/navigateur", "pile": ""}
+    return signaler(description, contexte)
 
 
 def _entier(valeur):

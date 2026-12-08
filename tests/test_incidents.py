@@ -170,11 +170,73 @@ class TestCaptureNavigateur(BaseIncidents):
         c.post("/incidents/navigateur", json={**self.SIGNALEMENT, "message": "Script error."})
         self.assertEqual(self.incidents(), [])
 
-    def test_quota_par_session(self):
+    def envoyer(self, n, adresse="198.51.100.7", client=None):
+        """Signalement inédit (message distinct : la déduplication ne joue pas)."""
+        return (client or self.client()).post("/incidents/navigateur", environ_base={"REMOTE_ADDR": adresse},
+                                              json={**self.SIGNALEMENT, "message": f"TypeError: x{n}", "ligne": n})
+
+    def notifications(self):
+        db.session.expire_all()
+        return Notification.query.filter(Notification.lien.like("/admin/incidents/%")).count()
+
+    def test_quota_par_adresse(self):
         c = self.client()
         for n in range(25):
-            c.post("/incidents/navigateur", json={**self.SIGNALEMENT, "ligne": n})
+            self.envoyer(n, client=c)
         self.assertEqual(sum(x.occurrences for x in self.incidents()), incidents.QUOTA_NAVIGATEUR[0])
+        self.envoyer(99, adresse="203.0.113.9")                     # une autre adresse garde son propre quota
+        self.assertEqual(sum(x.occurrences for x in self.incidents()), incidents.QUOTA_NAVIGATEUR[0] + 1)
+
+    def test_rejeu_du_cookie_de_session_sans_effet(self):
+        """Contournement signalé : rejouer le cookie initial (ou ouvrir une session neuve) remettait le
+        compteur à zéro, puisque la session Flask est conservée côté navigateur."""
+        c = self.client()
+        c.get("/connexion")
+        cookie = c.get_cookie("session")
+        for n in range(60):
+            if cookie is not None:
+                c.set_cookie("session", cookie.value)
+            self.envoyer(n, client=c)
+        for n in range(100, 110):
+            self.envoyer(n)                                         # session neuve à chaque envoi
+        self.assertEqual(len(self.incidents()), incidents.QUOTA_NAVIGATEUR[0])
+
+    def test_rotation_d_adresses_bornee_par_le_plafond_global(self):
+        """Adresse et message différents à chaque envoi : au-delà du plafond horaire, un seul incident de
+        débordement, et une seule alerte de plus pour les super administrateurs."""
+        plafond = 5
+        with mock.patch.object(incidents, "PLAFOND_NOUVEAUX_NAVIGATEUR", (plafond, 3600)):
+            par_incident = None
+            for n in range(40):
+                self.envoyer(n, adresse=f"10.0.{n // 250}.{n % 250}")
+                if n == 0:
+                    par_incident = self.notifications()
+        tous = self.incidents()
+        self.assertEqual(len(tous), plafond + 1)
+        (debordement,) = [x for x in tous if x.type_erreur == incidents.TYPE_DEBORDEMENT]
+        self.assertEqual(debordement.occurrences, 40 - plafond)
+        self.assertIn("TypeError: x39", debordement.message)
+        self.assertEqual(self.notifications(), par_incident * (plafond + 1))
+
+    def test_erreur_deja_connue_comptee_meme_plafond_atteint(self):
+        self.envoyer(0)
+        with mock.patch.object(incidents, "PLAFOND_NOUVEAUX_NAVIGATEUR", (1, 3600)):
+            self.envoyer(0, adresse="203.0.113.9")
+        (x,) = self.incidents()
+        self.assertEqual(x.occurrences, 2)
+
+    def test_plafond_global_d_occurrences(self):
+        with mock.patch.object(incidents, "PLAFOND_OCCURRENCES_NAVIGATEUR", (8, 600)):
+            for n in range(15):
+                self.envoyer(n % 3, adresse=f"10.1.0.{n}")
+        self.assertEqual(sum(x.occurrences for x in self.incidents()), 8)
+
+    def test_memoire_du_quota_bornee(self):
+        with mock.patch.object(incidents, "MAX_ADRESSES_SUIVIES", 3):
+            for n in range(5):
+                self.envoyer(n, adresse=f"10.2.0.{n}")
+        self.assertEqual(len(self.incidents()), 3)
+        self.assertLessEqual(len(self.app.extensions["quota_incidents_navigateur"]["fenetres"]), 3)
 
     def test_signalement_invalide_ou_trop_volumineux(self):
         c = self.client()

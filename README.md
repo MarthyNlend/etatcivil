@@ -193,8 +193,15 @@ pip-audit -r requirements.txt          # vulnérabilités connues des dépendanc
   l'utilisation est capturée et regroupée par cause (`app/incidents.py`) :
   - exceptions non traitées (500) et toute écriture de niveau erreur dans le journal de l'application ;
   - réponses 400, 403, 405 et 413, ainsi que les 404 atteints depuis un lien de l'application (lien cassé) ;
-  - erreurs JavaScript et promesses rejetées dans les navigateurs (au plus 20 signalements par session
-    et par 10 minutes).
+  - erreurs JavaScript et promesses rejetées dans les navigateurs. Ce point d'entrée est ouvert aux
+    visiteurs non connectés ; il est donc borné côté serveur, jamais dans la session, que le client peut rejouer :
+    - 20 signalements par adresse IP et par 10 minutes ;
+    - 300 occurrences en tout par 10 minutes ;
+    - au-delà de 30 nouvelles erreurs par heure, les suivantes sont regroupées dans un incident unique,
+      « Signalements en excès », qui n'alerte qu'une fois.
+
+    Derrière un mandataire inverse, l'adresse du client doit être transmise à l'application (voir le
+    déploiement), sinon tous les visiteurs partagent le même quota.
 
   Chaque occurrence reçoit une référence (`E-7F3K2Q`) affichée sur la page d'erreur : l'usager la cite,
   l'administrateur la retrouve par la recherche. Le super administrateur est notifié à la première occurrence
