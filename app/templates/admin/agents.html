@@ -10,7 +10,7 @@
     <form method="post" action="{{ url_for('admin.agent_creer') }}" data-valider>{{ csrf() }}
       {{ champ('nom', 'Nom', {}, attrs='maxlength="80" autocomplete="off"') }}
       {{ champ('prenoms', 'Prénoms', {}, attrs='maxlength="120" autocomplete="off"') }}
-      <button class="btn bloc" type="submit">{{ i('plus') }}Créer le compte</button>
+      <button class="btn bloc" type="submit" data-chargement="Création du compte…">{{ i('plus') }}Créer le compte</button>
     </form>
   </section>
   <section aria-labelledby="t-liste">

@@ -13,6 +13,8 @@
 {% include "partials/icones.html" %}
 {%- set messages = messages_serveur() %}
 {% block corps %}{% endblock %}
+<div class="barre-chargement" aria-hidden="true"></div>
+<div id="annonce-chargement" class="sr-only" role="status" aria-live="polite"></div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 <script type="application/json" id="messages-serveur">{{ {"toasts": messages.toasts, "modale": modale_refus|default(none)}|tojson }}</script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>

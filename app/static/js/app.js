@@ -55,6 +55,9 @@
     if (modaleOuverte) { fileToasts.push([titre, message, { lien, duree, niveau }]); return; }
     const zone = $("#toasts");
     if (!zone) return;
+    // Une modale de détail ouverte occupe le premier plan : la zone des notifications y est placée.
+    const hote = $("dialog.modale-detail[open]") || document.body;
+    if (zone.parentElement !== hote) hote.appendChild(zone);
     const t = document.createElement("div");
     t.className = "toast";
     t.innerHTML = `${icone(niveau === "SUCCES" ? "ok" : "info")}<div class="t-corps"><strong>${esc(titre)}</strong>${esc(message)}
@@ -295,8 +298,111 @@
     }
   }
 
+  /** Détail rendu par le serveur dans un <dialog open> : rouvert en modale (arrière-plan, focus piégé, Échap).
+   *  À la fermeture, l'adresse revient à la liste sans « sel », pour qu'un rafraîchissement ne la rouvre pas. */
+  function initModaleDetail() {
+    const d = $("dialog[data-modale-detail]");
+    if (!d || typeof d.showModal !== "function") return;
+    if (d.open) d.close();
+    d.showModal();
+    d.addEventListener("close", () => {
+      const ligne = $('.tableau tbody tr[aria-selected="true"] a.lien-ligne');
+      $$('[aria-selected="true"]').forEach((el) => el.removeAttribute("aria-selected"));
+      const zone = $("#toasts", d);
+      if (zone) document.body.appendChild(zone);
+      if (d.dataset.urlFermeture) history.replaceState(history.state, "", d.dataset.urlFermeture);
+      if (ligne) ligne.focus({ preventScroll: true });       // le focus revient à la ligne consultée
+    });
+    $$("[data-fermer-modale]", d).forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); d.close(); }));
+    // Clic sur l'arrière-plan : la cible est alors le dialogue lui-même, jamais son contenu.
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+  }
+
+  /* ------------------------------------------------ Indicateurs de chargement */
+  /* Rendu serveur : l'attente survient à l'envoi d'un formulaire et au changement de page. Écouté sur le
+   * document, donc après les gestionnaires propres au formulaire (validation, confirmation, étapes) :
+   * un envoi qu'ils ont annulé (defaultPrevented) n'affiche rien. */
+  const BOUTONS_ENVOI = 'button[type="submit"], button:not([type]), input[type="submit"]';
+  let minuteurBarre;
+
+  function barreChargement(active) {
+    document.documentElement.classList.toggle("navigation-en-cours", active);
+    clearTimeout(minuteurBarre);
+    // Filet de sécurité : une réponse qui ne change pas de page (téléchargement) ne fige pas la barre.
+    if (active) minuteurBarre = setTimeout(() => barreChargement(false), 15000);
+  }
+
+  function annoncer(texte) {
+    const zone = $("#annonce-chargement");
+    if (zone) zone.textContent = texte;
+  }
+
+  function marquerEnvoi(form, submitter) {
+    form.dataset.envoiEnCours = "1";
+    form.setAttribute("aria-busy", "true");
+    const boutons = $$(BOUTONS_ENVOI, form);
+    const cible = submitter || boutons[0];
+    const libelle = (cible && cible.dataset.chargement)
+      || ((form.method || "get").toLowerCase() === "post" ? "Envoi en cours…" : "Chargement…");
+    boutons.forEach((b) => {
+      // Ni « disabled » (le bouton ne serait plus transmis avec le formulaire) ni saut de mise en page.
+      b.setAttribute("aria-disabled", "true");
+      b.style.minWidth = `${b.offsetWidth}px`;
+    });
+    if (cible && cible.tagName === "BUTTON") {
+      cible.dataset.contenuInitial = cible.innerHTML;
+      cible.classList.add("en-cours");
+      const iconeSeule = cible.classList.contains("compact") && cible.hasAttribute("aria-label");
+      cible.innerHTML = `<span class="rouet" aria-hidden="true"></span>${iconeSeule ? "" : esc(libelle)}`;
+    }
+    annoncer(libelle);
+    barreChargement(true);
+  }
+
+  function reinitialiserChargement() {
+    $$("form[data-envoi-en-cours]").forEach((form) => {
+      delete form.dataset.envoiEnCours;
+      form.removeAttribute("aria-busy");
+      $$(BOUTONS_ENVOI, form).forEach((b) => {
+        b.removeAttribute("aria-disabled");
+        b.style.minWidth = "";
+        if (b.dataset.contenuInitial !== undefined) {
+          b.innerHTML = b.dataset.contenuInitial;
+          delete b.dataset.contenuInitial;
+          b.classList.remove("en-cours");
+        }
+      });
+    });
+    annoncer("");
+    barreChargement(false);
+  }
+
+  function initChargement() {
+    document.addEventListener("submit", (e) => {
+      const form = e.target;
+      if (form.dataset.envoiEnCours === "1") { e.preventDefault(); return; }     // double envoi bloqué
+      if (e.defaultPrevented || form.hasAttribute("data-sans-chargement")) return;
+      marquerEnvoi(form, e.submitter);
+    });
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if ((a.target && a.target !== "_self") || a.hasAttribute("download") || a.hasAttribute("data-sans-chargement")) return;
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("#") || /^(mailto|tel|javascript):/i.test(href)) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname && url.search === location.search && url.hash) return;   // ancre
+      barreChargement(true);
+    });
+    // Retour arrière : la page restaurée depuis le cache du navigateur ne doit pas rester « en cours ».
+    window.addEventListener("pageshow", (e) => { if (e.persisted) reinitialiserChargement(); });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initMenu();
+    initChargement();
+    initModaleDetail();
     $$("form[data-etapes]").forEach((f) => new Stepper(f));
     $$("form[data-valider]").forEach(activerValidationSortie);
     $$("[data-afficher-mdp]").forEach((b) => b.addEventListener("click", () => {
@@ -338,11 +444,18 @@
     // Tableaux : toute la ligne mène au dossier (le lien de la première cellule reste la cible accessible).
     $$(".tableau tbody tr").forEach((tr) => {
       const lien = $("a.lien-ligne", tr);
-      if (lien) tr.addEventListener("click", (e) => { if (!e.target.closest("a, button, form, input")) location.href = lien.href; });
+      if (lien) tr.addEventListener("click", (e) => {
+        if (e.target.closest("a, button, form, input")) return;
+        barreChargement(true);
+        location.href = lien.href;
+      });
     });
     $$("[data-imprimer]").forEach((b) => b.addEventListener("click", () => window.print()));
     // Liste déroulante qui recharge la page (choix de la demande, filtres) : le bouton reste pour le mode sans script.
-    $$("form[data-soumettre-au-changement]").forEach((f) => f.addEventListener("change", () => f.submit()));
+    $$("form[data-soumettre-au-changement]").forEach((f) => f.addEventListener("change", () => {
+      barreChargement(true);                 // submit() ne déclenche pas l'événement « submit »
+      f.submit();
+    }));
     // Pièce jointe : affiche le nom du fichier choisi.
     $$("input[type=file][data-nom-fichier]").forEach((input) => input.addEventListener("change", () => {
       const cible = $(input.dataset.nomFichier);
@@ -351,5 +464,5 @@
     messagesServeur();
   });
 
-  window.EC = { $, $$, esc, icone, modale, confirmer, toast, validerChamps, Stepper, copier };
+  window.EC = { $, $$, esc, icone, modale, confirmer, toast, validerChamps, Stepper, copier, barreChargement };
 })();

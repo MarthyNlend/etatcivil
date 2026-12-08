@@ -34,7 +34,7 @@
     <form method="post" action="{{ url_for('agent.justificatif_traiter', justificatif_id=j.id) }}" data-confirmer="Valider la dissolution du mariage {{ j.mariage.numero }} ?" data-confirmer-detail="Cette action est définitive et sera inscrite au journal." data-confirmer-ok="Valider la dissolution">{{ csrf() }}
       <input type="hidden" name="decision" value="valider">
       <label class="case"><input type="checkbox" name="original_verifie" id="verif-{{ j.id }}" {{ 'disabled' if not autorise }}> J'ai vérifié le document</label>
-      <button class="btn bloc" type="submit" data-active-avec="#verif-{{ j.id }}" {{ 'disabled' if not autorise }}>Valider la dissolution</button>
+      <button class="btn bloc" type="submit" data-active-avec="#verif-{{ j.id }}" data-chargement="Validation et nouvelle signature…" {{ 'disabled' if not autorise }}>Valider la dissolution</button>
     </form>
     <details class="rejet">
       <summary class="btn danger bloc compact">Rejeter avec un motif</summary>

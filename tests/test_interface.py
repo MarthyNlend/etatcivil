@@ -71,8 +71,24 @@ class TestEcrans(BaseTest):
     def test_liste_et_detail_des_demandes_de_l_agent(self):
         demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
         html = self.agent().get(f"/agent/demandes?sel={demande.id}").get_data(as_text=True)
-        self.assertIn('class="panneau-detail"', html)
         self.assertIn('aria-selected="true"', html)
+        modale = re.search(r'<dialog class="modale modale-detail"[^>]*>(.*?)</dialog>', html, re.S)
+        self.assertIsNotNone(modale)                                # détail en modale flottante
+        self.assertIn('aria-labelledby="t-sel"', html)
+        self.assertIn("data-fermer-modale", modale.group(1))
+        self.assertIn(f"/agent/demandes/{demande.id}/formalites", modale.group(1))
+        self.assertIn('data-url-fermeture="/agent/demandes"', html)
+        self.assertNotIn("panneau-detail", html)
+        self.assertNotIn("<dialog", self.agent().get("/agent/demandes").get_data(as_text=True))
+
+    def test_erreur_d_une_action_affichee_dans_la_modale(self):
+        demande = Demande.query.filter_by(reference="NAI-2026-000201").one()
+        r = self.agent().post(f"/agent/demandes/{demande.id}/rejeter",
+                              data={"motif": " ", "retour": f"/agent/demandes?sel={demande.id}"}, follow_redirects=True)
+        html = unescape(r.get_data(as_text=True))
+        modale = re.search(r"<dialog[^>]*>(.*?)</dialog>", html, re.S).group(1)
+        self.assertIn("motif du rejet est obligatoire", modale)
+        self.assertEqual(html.count("motif du rejet est obligatoire"), 1)   # pas de doublon sous l'arrière-plan
 
 
 class TestNavigation(BaseTest):
@@ -163,6 +179,38 @@ class TestNotifications(BaseTest):
         c = self.citoyen()
         self.assertNotIn("Confidentiel", c.get("/notifications").get_data(as_text=True))
         self.assertEqual(c.post(f"/notifications/{n.id}/lire").status_code, 404)
+
+
+class TestIndicateursDeChargement(BaseTest):
+    """Le comportement (rouet, double envoi bloqué) est dans app.js ; ces tests en garantissent le câblage."""
+
+    def test_barre_et_annonce_sur_toutes_les_pages(self):
+        for c, url in ((self.app.test_client(), "/connexion"), (self.citoyen(), "/accueil"), (self.agent(), "/agent/")):
+            html = c.get(url).get_data(as_text=True)
+            self.assertIn('class="barre-chargement"', html, url)
+            self.assertIn('id="annonce-chargement"', html, url)
+
+    def test_libelles_d_attente_des_actions_principales(self):
+        attendus = {"auth/connexion.html": "Connexion…", "auth/inscription.html": "Création du compte…",
+                    "citoyen/nouvelle_naissance.html": "Enregistrement de la demande…",
+                    "citoyen/nouvelle_mariage.html": "Enregistrement de la demande…",
+                    "citoyen/justificatifs.html": "Envoi du document…", "citoyen/prendre_rdv.html": "Réservation…",
+                    "agent/_dossier.html": "Signature de l’acte…", "admin/agents.html": "Création du compte…"}
+        for gabarit, libelle in attendus.items():
+            self.assertIn(f'data-chargement="{libelle}"', (GABARITS / gabarit).read_text(encoding="utf-8"), gabarit)
+
+    def test_les_liens_de_pdf_sont_des_telechargements(self):
+        """Sinon la barre de changement de page s'afficherait alors que la page ne change pas."""
+        for f in GABARITS.rglob("*.html"):
+            for ligne in f.read_text(encoding="utf-8").splitlines():
+                if "acte_pdf" in ligne and "<a " in ligne:
+                    self.assertIn(" download>", ligne, f.name)
+
+    def test_script_branche(self):
+        js = (GABARITS.parent / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        for fragment in ("initChargement();", "envoiEnCours", "pageshow", 'setAttribute("aria-disabled"'):
+            self.assertIn(fragment, js)
+        self.assertNotIn("b.disabled = true", js)          # un bouton désactivé ne serait plus transmis
 
 
 class TestAdaptationAuxEcrans(unittest.TestCase):

@@ -41,12 +41,12 @@
   <form method="post" action="{{ url_for('agent.valider', demande_id=d.id) }}" data-confirmer="Valider le dossier {{ d.reference }} ?"
         data-confirmer-detail="L'acte sera établi et numéroté. Cette action est définitive." data-confirmer-ok="Valider">{{ csrf() }}
     <input type="hidden" name="retour" value="{{ retour }}">
-    <button class="btn bloc" type="submit">Valider le dossier</button></form>
+    <button class="btn bloc" type="submit" data-chargement="Établissement de l’acte…">Valider le dossier</button></form>
   {% elif st == 'VALIDEE' %}
   <div class="encadre petit bloc-espace">{{ i('ok') }} Dossier validé le {{ d.date_validation|datetime_fr }}. L'acte n° {{ d.acte.numero_acte }} est établi.</div>
   <form method="post" action="{{ url_for('agent.disponible', demande_id=d.id) }}">{{ csrf() }}
     <input type="hidden" name="retour" value="{{ retour }}">
-    <button class="btn bloc" type="submit">Rendre l'acte disponible</button></form>
+    <button class="btn bloc" type="submit" data-chargement="Signature de l’acte…">Rendre l'acte disponible</button></form>
   {% elif st == 'ACTE_DISPONIBLE' %}
   <div class="encadre petit">{{ i('ok') }} L'acte est disponible pour le citoyen depuis le {{ d.date_disponibilite|datetime_fr }}.</div>
   {% else %}
@@ -83,7 +83,7 @@
     <dt>Disponible</dt><dd>{{ 'Oui' if d.acte.disponible else 'Non' }}</dd></dl>
   <div class="actions">
     <a class="btn secondaire compact" href="{{ url_for('citoyen.acte_voir', acte_id=d.acte.id) }}">{{ i('oeil') }}Voir l'acte</a>
-    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=d.acte.id) }}">{{ i('telecharger') }}PDF</a>
+    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=d.acte.id) }}" download>{{ i('telecharger') }}PDF</a>
   </div>
 </section>
 {% endif %}

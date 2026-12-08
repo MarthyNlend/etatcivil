@@ -41,7 +41,7 @@
           <label for="c{{ c.id }}">{{ c.heure_debut|heure_fr }}</label></div>
         {% endfor %}
       </div></fieldset>
-      <button class="btn bloc" type="submit">Confirmer le rendez-vous</button>
+      <button class="btn bloc" type="submit" data-chargement="Réservation…">Confirmer le rendez-vous</button>
     </form>
   {% else %}
     <h2 id="t-creneaux">Créneaux</h2>

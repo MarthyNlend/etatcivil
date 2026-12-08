@@ -21,7 +21,7 @@
       <button type="button" class="btn-icone" data-afficher-mdp aria-label="Afficher le mot de passe">{{ i('oeil') }}</button>
     </div>
   </div>
-  <button class="btn bloc" type="submit">Se connecter</button>
+  <button class="btn bloc" type="submit" data-chargement="Connexion…">Se connecter</button>
 </form>
 <div class="encadre petit">L'application ne gère aucun paiement : les formalités financières se font au service d'état civil.</div>
 <p class="muted centre">Pas encore de compte ? <a href="{{ url_for('auth.inscription') }}">Créer mon compte citoyen</a></p>

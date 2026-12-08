@@ -170,7 +170,6 @@ main.contenu { padding: 20px 16px 110px; max-width: 1040px; margin: 0 auto; }
 .tableau td { padding: 12px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
 .tableau tbody tr { cursor: pointer; } .tableau tbody tr:hover, .tableau tbody tr[aria-selected="true"] { background: #faf9ff; }
 .liste-detail { display: grid; gap: 16px; }
-.panneau-detail[hidden] { display: none; }
 @media (max-width: 599px) {
   .tableau thead { display: none; }
   .tableau, .tableau tbody, .tableau tr, .tableau td { display: block; width: 100%; }
@@ -223,8 +222,6 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
   .deux-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .deux-col > .carte + .carte { margin-top: 0; }
   .compteurs { grid-template-columns: repeat(4, 1fr); }
-  .liste-detail.avec-detail { grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
-  .panneau-detail { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -312,7 +309,6 @@ dialog.modale::backdrop { background: rgba(23,22,31,.5); }
 .cadre-tableau { background: var(--blanc); border: 1px solid var(--bord); border-radius: var(--rayon); overflow: clip; }
 .tableau a.lien-ligne { white-space: nowrap; }
 /* Panneau de détail ouvert : seules les colonnes utiles au choix restent visibles. */
-@media (min-width: 840px) { .liste-detail.avec-detail .col-secondaire { display: none; } }
 .tableau tbody tr[aria-selected="true"] td:first-child { color: var(--violet-fonce); }
 .tableau a.lien-ligne { color: inherit; text-decoration: none; font-weight: 700; }
 @media (max-width: 599px) { .cadre-tableau { background: none; border: 0; overflow: visible; } }
@@ -474,8 +470,30 @@ details.rejet summary::-webkit-details-marker { display: none; }
 details.rejet[open] summary { margin-bottom: 12px; }
 .sans-marge-bas { margin-bottom: 12px; }
 .dossier-traitement > .carte + .carte { margin-top: 0; }
-@media (max-width: 839px) { .liste-detail.avec-detail > .colonne-liste { display: none; } }
-.panneau-detail .carte { box-shadow: none; }
+
+/* ---- Détail d'une demande en modale flottante (agent) ------------------
+   Fenêtre centrée ; volet montant depuis le bas sous 600 px. En-tête fixe, contenu défilant.
+   Animation limitée à l'opacité : une transformation ferait du dialogue le bloc conteneur des
+   notifications flottantes déplacées à l'intérieur (position fixed). */
+dialog.modale-detail { width: min(760px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); background: var(--fond); color: var(--texte); }
+dialog.modale-detail[open] { display: flex; flex-direction: column; overflow: hidden; animation: apparition-modale .18s ease-out; }
+dialog.modale-detail[open]:not(:modal) { position: fixed; inset: 0; margin: auto; z-index: 50; }   /* sans script */
+.modale-detail-tete { display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 24px; background: var(--blanc); border-bottom: 1px solid var(--bord); }
+.modale-detail-tete .corps { flex: 1 1 auto; min-width: 0; }
+.modale-detail-tete .corps:focus { outline: none; }               /* focus initial : annonce, pas d'anneau */
+.modale-detail-tete h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.modale-detail-corps { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; }
+.modale-detail .carte { box-shadow: none; }
+html:has(dialog.modale-detail:modal) { overflow: hidden; }          /* la liste ne défile plus derrière */
+@keyframes apparition-modale { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 599px) {
+  dialog.modale-detail { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: 20px 20px 0 0; }
+  .modale-detail-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 6px; padding: 12px 8px 12px 16px; }
+  .modale-detail-tete .corps { grid-column: 1; grid-row: 1; }
+  .modale-detail-tete .btn-icone { grid-column: 2; grid-row: 1; align-self: start; }
+  .modale-detail-tete .badge { grid-column: 1; grid-row: 2; justify-self: start; }
+  .modale-detail-corps { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+}
 .nav-semaine { display: flex; align-items: center; gap: 6px; }
 .resume-depliant { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; color: var(--violet-fonce); cursor: pointer; }
 .en-ligne form { margin: 0; }
@@ -495,3 +513,20 @@ details.rejet[open] summary { margin-bottom: 12px; }
 @media (max-width: 839px) { .deux-col > * + * { margin-top: 16px; } }
 .entete-page.sans-marge { flex-wrap: nowrap; align-items: baseline; }
 .entete-page.sans-marge h2 { min-width: 0; }
+
+/* ---- Indicateurs de chargement -----------------------------------------
+   Bouton envoyé : rouet et libellé d'attente ; autres boutons du formulaire neutralisés (double envoi
+   bloqué). Changement de page : barre indéterminée en haut de l'écran. Avec « mouvement réduit », les
+   animations sont coupées mais l'état reste visible (libellé, barre fixe). */
+.rouet { width: 18px; height: 18px; flex: 0 0 auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: rotation .7s linear infinite; }
+@keyframes rotation { to { transform: rotate(360deg); } }
+.btn.en-cours { cursor: progress; }
+.btn[aria-disabled="true"] { pointer-events: none; opacity: .72; }
+form[aria-busy="true"] { cursor: progress; }
+.barre-chargement { position: fixed; z-index: 200; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.barre-chargement::before { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: var(--violet); border-radius: 0 3px 3px 0; animation: barre-indeterminee 1.1s ease-in-out infinite; }
+html.navigation-en-cours .barre-chargement { opacity: 1; }
+html.navigation-en-cours { cursor: progress; }
+@keyframes barre-indeterminee { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .barre-chargement::before { left: 0; width: 100%; } }
+@media print { .barre-chargement { display: none; } }

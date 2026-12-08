@@ -1,5 +1,7 @@
 {% extends "app.html" %}
-{% from "partials/macros.html" import i, badge, pagination, vide %}
+{% from "partials/macros.html" import i, badge, pagination, vide, messages_en_page %}
+{# Détail d'une demande : modale flottante ; les erreurs s'y affichent plutôt que sous l'arrière-plan. #}
+{% set erreurs_dans_modale = sel is not none %}
 {% block titre %}Demandes{% endblock %}
 {% block contenu %}
 <div class="entete-page">
@@ -21,7 +23,7 @@
   <a href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type='naissance') }}"{% if type_demande == 'naissance' %} aria-current="true"{% endif %}>Naissance</a>
   <a href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type='mariage') }}"{% if type_demande == 'mariage' %} aria-current="true"{% endif %}>Mariage</a>
 </nav>
-<div class="liste-detail{% if sel %} avec-detail{% endif %}">
+<div class="liste-detail">
   <div class="colonne-liste">
     {% if demandes %}
     <div class="cadre-tableau">
@@ -45,20 +47,26 @@
     {% endif %}
     {{ pagination('agent.demandes', page, total, pour_page, q=q or None, statut=statut or None, type=type_demande or None) }}
   </div>
-  {% if sel %}
-  <aside class="panneau-detail" aria-labelledby="t-sel">
-    <a class="btn discret compact retour-lien masque-bureau" href="{{ url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None) }}">{{ i('retour') }}Retour à la liste</a>
-    <div class="entete-page sans-marge-bas">
-      <div><h2 id="t-sel" class="sans-marge">{{ sel.reference }}</h2><p class="petit muted sans-marge">{{ sel.libelle_type }} · {{ sel.intitule }}</p></div>
-      {{ badge(sel.statut) }}
-    </div>
-    <div class="pile">
-      {% set d = sel %}
-      {% set retour = url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None, sel=sel.id) %}
-      {% include "agent/_dossier.html" %}
-      <a class="btn secondaire bloc" href="{{ url_for('agent.demande', demande_id=sel.id) }}">Ouvrir la page du dossier</a>
-    </div>
-  </aside>
-  {% endif %}
 </div>
+{% if sel %}
+{% set url_liste = url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None, page=page if page > 1 else None) %}
+{# Ouverte côté serveur (attribut open) pour rester lisible sans script ; le script la rouvre en modale. #}
+<dialog class="modale modale-detail" id="detail-demande" aria-labelledby="t-sel" open data-modale-detail data-url-fermeture="{{ url_liste }}">
+  <header class="modale-detail-tete">
+    <div class="corps" tabindex="-1" autofocus>
+      <h2 id="t-sel">{{ sel.reference }}</h2>
+      <p class="petit muted sans-marge">{{ sel.libelle_type }} · {{ sel.intitule }}</p>
+    </div>
+    {{ badge(sel.statut) }}
+    <a class="btn-icone" href="{{ url_liste }}" data-fermer-modale aria-label="Fermer le détail de la demande">{{ i('x') }}</a>
+  </header>
+  <div class="modale-detail-corps pile">
+    {{ messages_en_page(messages.erreurs) }}
+    {% set d = sel %}
+    {% set retour = url_for('agent.demandes', q=q or None, statut=statut or None, type=type_demande or None, page=page if page > 1 else None, sel=sel.id) %}
+    {% include "agent/_dossier.html" %}
+    <a class="btn secondaire bloc" href="{{ url_for('agent.demande', demande_id=sel.id) }}">Ouvrir la page du dossier</a>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}

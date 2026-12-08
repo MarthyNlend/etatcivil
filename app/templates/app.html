@@ -33,7 +33,7 @@
       {% endif %}
     </header>
     <main class="contenu" id="contenu" tabindex="-1">
-      {{ messages_en_page(messages.erreurs) }}
+      {% if not erreurs_dans_modale %}{{ messages_en_page(messages.erreurs) }}{% endif %}
       {% block contenu %}{% endblock %}
     </main>
   </div>

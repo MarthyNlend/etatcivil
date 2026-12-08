@@ -9,7 +9,7 @@
   <a class="btn discret compact retour-lien" href="{{ retour[0] }}">{{ i('retour') }}{{ retour[1] }}</a>
   <div class="actions sans-marge">
     <button class="btn secondaire compact" type="button" data-imprimer>{{ i('imprimer') }}Imprimer</button>
-    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ i('telecharger') }}Télécharger le PDF</a>
+    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}" download>{{ i('telecharger') }}Télécharger le PDF</a>
   </div>
 </div>
 <article class="feuille">

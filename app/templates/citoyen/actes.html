@@ -27,7 +27,7 @@
     </div>
     <div class="actions">
       <a class="btn secondaire compact" href="{{ url_for('citoyen.acte_voir', acte_id=a.id) }}">{{ i('oeil') }}Voir</a>
-      <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}">{{ i('telecharger') }}PDF</a>
+      <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=a.id) }}" download>{{ i('telecharger') }}PDF</a>
     </div>
   </article>
 {% endfor %}
