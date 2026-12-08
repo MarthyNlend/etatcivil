@@ -12,7 +12,7 @@ from .models import (
     DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent, EtatMariage, Mariage, Notification,
     PERMISSION_VALIDER_JUSTIFICATIF, Personne, RendezVous, Sexe, StatutDemande, StatutRdv,
 )
-from .utils import ErreurMetier, meme_nom
+from .utils import ErreurFichier, ErreurMetier, meme_nom
 
 
 # ----------------------------------------------------------------------------
@@ -313,16 +313,16 @@ def enregistrer_fichier(fichier):
 
     Retourne (nom_stockage, nom_original)."""
     if fichier is None or not fichier.filename:
-        raise ErreurMetier("Joignez le document scanné (PDF, PNG ou JPG).")
+        raise ErreurFichier("Joignez le document scanné (PDF, PNG ou JPG).")
     nom_original = os.path.basename(fichier.filename)[:200]
     ext = os.path.splitext(nom_original)[1].lower()
     if ext not in SIGNATURES:
-        raise ErreurMetier("Format non autorisé : utilisez un fichier PDF, PNG ou JPG.")
+        raise ErreurFichier("Format non autorisé : utilisez un fichier PDF, PNG ou JPG.")
     contenu = fichier.read(TAILLE_MAX_FICHIER + 1)
     if len(contenu) > TAILLE_MAX_FICHIER:
-        raise ErreurMetier("Le fichier dépasse la taille maximale de 5 Mo.")
+        raise ErreurFichier("Le fichier dépasse la taille maximale de 5 Mo.")
     if not contenu or not any(contenu.startswith(sig) for sig in SIGNATURES[ext]):
-        raise ErreurMetier("Le contenu du fichier ne correspond pas à son format.")
+        raise ErreurFichier("Le contenu du fichier ne correspond pas à son format.")
     dossier = current_app.config["UPLOAD_DIR"]
     os.makedirs(dossier, exist_ok=True)
     nom = secrets.token_hex(16) + ext

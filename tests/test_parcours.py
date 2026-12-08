@@ -313,6 +313,7 @@ class TestComptesAgents(BaseTest):
         return self.client("ADM-0001", "Admin@2026")
 
     def identifiants(self, reponse):
+        self.assertEqual(reponse.status_code, 200)               # après redirection (follow_redirects)
         html = texte(reponse)
         codes = re.findall(r"<code>([^<]+)</code>", html)
         return codes[0], codes[1]
@@ -320,7 +321,8 @@ class TestComptesAgents(BaseTest):
     def test_creation_d_un_agent(self):
         avant = EntreeJournalAdmin.query.filter_by(action="COMPTE_AGENT_CREE").count()
         login, mot_de_passe = self.identifiants(
-            self.admin().post("/admin/agents/nouveau", data={"nom": "mbarga", "prenoms": "Yves"}))
+            self.admin().post("/admin/agents/nouveau", data={"nom": "mbarga", "prenoms": "Yves"},
+                             follow_redirects=True))
         agent = AgentEtatCivil.query.filter_by(login=login).one()
         self.assertEqual(agent.nom, "MBARGA")
         self.assertTrue(agent.matricule.startswith("MAT-DLA-"))
@@ -343,7 +345,8 @@ class TestComptesAgents(BaseTest):
 
     def test_reinitialisation_du_mot_de_passe(self):
         nadine = AgentEtatCivil.query.filter_by(login="AGT-2057").one()
-        _, nouveau = self.identifiants(self.admin().post(f"/admin/agents/{nadine.id}/mot-de-passe"))
+        _, nouveau = self.identifiants(self.admin().post(f"/admin/agents/{nadine.id}/mot-de-passe",
+                                                       follow_redirects=True))
         self.assertIn("incorrect", texte(connecter(self.app.test_client(), "AGT-2057", "Agent@2026")))
         self.assertEqual(connecter(self.app.test_client(), "AGT-2057", nouveau).status_code, 302)
         self.assertEqual(EntreeJournalAdmin.query.filter_by(action="MOT_DE_PASSE_REINITIALISE").count(), 1)

@@ -6,7 +6,7 @@
 {% set centre = demande.centre if demande and demande.centre else "Centre d'état civil de Douala 1er" %}
 {% set annee = acte.numero_acte.split('-')[1] %}
 <div class="entete-page">
-  <a class="btn discret compact retour-lien" href="{{ url_for('citoyen.actes') }}">{{ i('retour') }}Mes actes</a>
+  <a class="btn discret compact retour-lien" href="{{ retour[0] }}">{{ i('retour') }}{{ retour[1] }}</a>
   <div class="actions sans-marge">
     <button class="btn secondaire compact" type="button" data-imprimer>{{ i('imprimer') }}Imprimer</button>
     <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=acte.id) }}">{{ i('telecharger') }}Télécharger le PDF</a>

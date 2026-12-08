@@ -1,7 +1,8 @@
 """Espace du super administrateur : comptes des agents, permissions, journaux (BF9)."""
 import secrets
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import (Blueprint, abort, flash, make_response, redirect, render_template, request, session,
+                   url_for)
 
 from ..extensions import db
 from ..models import (AgentEtatCivil, Citoyen, Demande, EntreeJournal, EntreeJournalAdmin,
@@ -72,8 +73,27 @@ def agent_creer():
     db.session.add(agent)
     journaliser(_admin(), "COMPTE_AGENT_CREE", f"{agent.login} · {agent.nom_complet}")
     db.session.commit()
-    return render_template("auth/identifiants.html", login=agent.login, mot_de_passe=mot_de_passe,
-                           email=None, titre=f"Compte créé pour {agent.nom_complet}", citoyen=False)
+    return _rediriger_vers_identifiants(agent, mot_de_passe, f"Compte créé pour {agent.nom_complet}")
+
+
+def _rediriger_vers_identifiants(agent, mot_de_passe, titre):
+    """Après/Redirection/Lecture : le POST répond 302 (cahier, 3.6) et un rafraîchissement ne recrée rien.
+    Le mot de passe transite une seule fois par la session (cookie signé, HttpOnly) et en est retiré
+    dès son affichage."""
+    session["identifiants_agent"] = {"login": agent.login, "mot_de_passe": mot_de_passe, "titre": titre}
+    return redirect(url_for("admin.identifiants"))
+
+
+@bp.route("/agents/identifiants")
+@role_requis(SuperAdministrateur)
+def identifiants():
+    donnees = session.pop("identifiants_agent", None)
+    if donnees is None:
+        flash("Les identifiants ne sont affichés qu'une seule fois. Réinitialisez le mot de passe au besoin.", "info")
+        return redirect(url_for("admin.agents"))
+    reponse = make_response(render_template("auth/identifiants.html", email=None, citoyen=False, **donnees))
+    reponse.headers["Cache-Control"] = "no-store"
+    return reponse
 
 
 @bp.route("/agents/<int:agent_id>/permissions", methods=["GET", "POST"])
@@ -121,8 +141,7 @@ def agent_mot_de_passe(agent_id):
     agent.definir_mot_de_passe(mot_de_passe)
     journaliser(_admin(), "MOT_DE_PASSE_REINITIALISE", agent.login)
     db.session.commit()
-    return render_template("auth/identifiants.html", login=agent.login, mot_de_passe=mot_de_passe,
-                           email=None, titre=f"Nouveau mot de passe de {agent.nom_complet}", citoyen=False)
+    return _rediriger_vers_identifiants(agent, mot_de_passe, f"Nouveau mot de passe de {agent.nom_complet}")
 
 
 # ----------------------------------------------------------------------------

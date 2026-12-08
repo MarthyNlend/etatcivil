@@ -68,7 +68,7 @@ class TestComptes(BaseTest):                                                    
 
     def test_mauvais_mot_de_passe(self):
         r = connecter(self.app.test_client(), "CIT-48213", "faux")
-        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.status_code, 401)                          # cahier des charges, 3.6
         self.assertIn("incorrect", r.get_data(as_text=True))
 
     def test_inscription_genere_un_mot_de_passe_aleatoire(self):          # RG1

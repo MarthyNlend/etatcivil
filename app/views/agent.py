@@ -237,6 +237,9 @@ def dissolutions():
 def justificatif_traiter(justificatif_id):
     j = db.session.get(Justificatif, justificatif_id) or abort(404)
     agent = _agent()
+    if not agent.a_permission(PERMISSION_VALIDER_JUSTIFICATIF):
+        abort(403, "Vous n'avez pas la permission de traiter les justificatifs : le super administrateur "
+                   "doit vous l'attribuer (RG11).")
     decision = request.form.get("decision")
     try:
         if decision == "valider":
@@ -262,9 +265,6 @@ def justificatif_traiter(justificatif_id):
             abort(400)
         db.session.commit()
         flash(message, "ok")
-    except PermissionError as e:
-        db.session.rollback()
-        flash(str(e), "erreur")
     except (ErreurMetier, ValueError) as e:
         db.session.rollback()
         flash(str(e), "erreur")

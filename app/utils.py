@@ -21,6 +21,17 @@ CENTRE_PAR_DEFAUT = CENTRES[0]
 
 class ErreurMetier(Exception):
     """Erreur de règle de gestion, affichable telle quelle à l'utilisateur."""
+    code_http = 200          # formulaire réaffiché avec ses erreurs de saisie
+
+
+class ErreurFichier(ErreurMetier):
+    """Fichier déposé non conforme (absent, format, signature, taille) : 400 (cahier des charges, 3.6)."""
+    code_http = 400
+
+
+class ErreurAcces(ErreurMetier):
+    """Objet inexistant ou appartenant à un tiers, présenté sans distinction (pas d'énumération) : 403."""
+    code_http = 403
 
 
 def parse_date(valeur):

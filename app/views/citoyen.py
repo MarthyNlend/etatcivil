@@ -8,7 +8,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect, ren
                    request, send_from_directory, url_for)
 
 from ..extensions import db
-from ..models import (Acte, ActeMariage, ActeNaissance, Citoyen, Creneau, Demande,
+from ..models import (Acte, ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau, Demande,
                       DemandeMariage, DemandeNaissance, Justificatif, Mariage, Personne,
                       RegimeMatrimonial, RendezVous, Sexe, StatutDemande, StatutJustificatif,
                       StatutRdv, TypeJustificatif, AGE_MINIMAL_MARIAGE)
@@ -16,8 +16,8 @@ from ..security import role_requis, utilisateur_courant
 from ..services import (annuler_rendez_vous, enregistrer_fichier, generer_reference_demande,
                         obtenir_ou_creer_personne, prendre_rendez_vous)
 from ..pdf import generer_pdf_acte
-from ..services import notifier, notifier_agents_autorises
-from ..utils import (CENTRE_PAR_DEFAUT, CENTRES, ErreurMetier, cni_valide, nettoyer_cni,
+from ..services import journaliser, notifier, notifier_agents_autorises
+from ..utils import (CENTRE_PAR_DEFAUT, CENTRES, ErreurAcces, ErreurMetier, cni_valide, nettoyer_cni,
                      parse_date, parse_heure, texte)
 
 bp = Blueprint("citoyen", __name__)
@@ -450,25 +450,38 @@ def actes():
                            enfants_majeurs=u.personne.enfants_majeurs() if onglet == "enfants" else [])
 
 
-def _acte_autorise(acte_id):
-    acte = db.session.get(Acte, acte_id)
-    if acte is None or not acte.disponible:
+def _acte_autorise(acte_id, action):
+    """Citoyen concerné (RG3) ou agent d'état civil (cahier, 3.6). L'agent consulte aussi un acte établi
+    mais pas encore disponible, pour le relire ; chacune de ses consultations est journalisée (RG12)."""
+    u = _moi()
+    acte = db.session.get(Acte, acte_id) or abort(404)
+    if isinstance(u, AgentEtatCivil):
+        journaliser(u, action, acte.numero_acte)
+        db.session.commit()
+        return acte
+    if not acte.disponible:
         abort(404)
-    if not acte.concerne(_moi()):
+    if not acte.concerne(u):
         abort(403)                    # RG3 : ni les actes des autres, ni ceux d'un enfant devenu majeur
     return acte
 
 
 @bp.route("/actes/<int:acte_id>")
-@role_requis(Citoyen)
+@role_requis(Citoyen, AgentEtatCivil)
 def acte_voir(acte_id):
-    return render_template("citoyen/acte_voir.html", acte=_acte_autorise(acte_id))
+    acte = _acte_autorise(acte_id, "ACTE_CONSULTE")
+    if isinstance(_moi(), AgentEtatCivil):
+        retour = (url_for("agent.demande", demande_id=acte.demande_id), "Dossier") if acte.demande_id \
+            else (url_for("agent.demandes"), "Demandes")
+    else:
+        retour = (url_for("citoyen.actes"), "Mes actes")
+    return render_template("citoyen/acte_voir.html", acte=acte, retour=retour)
 
 
 @bp.route("/actes/<int:acte_id>/pdf")
-@role_requis(Citoyen)
+@role_requis(Citoyen, AgentEtatCivil)
 def acte_pdf(acte_id):
-    acte = _acte_autorise(acte_id)
+    acte = _acte_autorise(acte_id, "ACTE_TELECHARGE")
     # Produit en mémoire à partir des données à jour (mentions marginales) : une consultation
     # n'écrit ni fichier ni donnée. L'archive est mise à jour par les actions des agents.
     contenu = generer_pdf_acte(acte)
@@ -536,13 +549,14 @@ def _traiter_depot():
         return redirect(url_for("citoyen.justificatifs"))
     except ErreurMetier as e:
         db.session.rollback()
-        return _page_justificatifs(str(e), request.form.to_dict())
+        # 400 : fichier non conforme ; 403 : mariage d'un tiers ; 200 : autre erreur de saisie (cahier, 3.6)
+        return _page_justificatifs(str(e), request.form.to_dict()), e.code_http
 
 
 def _deposer_justificatif(u, form, fichier):
     mariage = db.session.get(Mariage, form.get("mariage_id", type=int) or 0)
     if mariage is None or u.personne_id not in (mariage.epoux_id, mariage.epouse_id):
-        raise ErreurMetier("Mariage introuvable.")
+        raise ErreurAcces("Mariage introuvable.")      # même réponse pour un mariage inexistant ou d'un tiers
     if not mariage.en_cours:
         raise ErreurMetier("Ce mariage est déjà dissous : aucun justificatif n'est nécessaire.")
     type_code = form.get("type", "")

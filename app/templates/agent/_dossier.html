@@ -81,5 +81,9 @@
   <h2 id="t-acte-{{ d.id }}">Acte établi</h2>
   <dl class="dl"><dt>Numéro</dt><dd>{{ d.acte.numero_acte }}</dd><dt>Établi le</dt><dd>{{ d.acte.date_etablissement|date_fr }}</dd>
     <dt>Disponible</dt><dd>{{ 'Oui' if d.acte.disponible else 'Non' }}</dd></dl>
+  <div class="actions">
+    <a class="btn secondaire compact" href="{{ url_for('citoyen.acte_voir', acte_id=d.acte.id) }}">{{ i('oeil') }}Voir l'acte</a>
+    <a class="btn compact" href="{{ url_for('citoyen.acte_pdf', acte_id=d.acte.id) }}">{{ i('telecharger') }}PDF</a>
+  </div>
 </section>
 {% endif %}

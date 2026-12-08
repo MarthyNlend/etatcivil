@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from flask import Flask, render_template, request
+from werkzeug.exceptions import Forbidden
 
 from . import utils
 from .extensions import db
@@ -100,8 +101,9 @@ def create_app(config=None):
 
     @app.errorhandler(403)
     def erreur_403(e):
+        precis = e.description if e.description != Forbidden.description else None
         return render_template("erreur.html", code=403, titre="Accès refusé",
-                               message="Vous n'avez pas le droit d'accéder à cette page."), 403
+                               message=precis or "Vous n'avez pas le droit d'accéder à cette page."), 403
 
     @app.errorhandler(404)
     def erreur_404(e):

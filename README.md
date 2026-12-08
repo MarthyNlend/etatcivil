@@ -179,7 +179,14 @@ python -m coverage report
 
 Mots de passe hachés (jamais stockés en clair), jeton CSRF sur tous les formulaires, cookies de session `HttpOnly`,
 contrôle des rôles sur chaque route, fichiers déposés contrôlés (extension, signature, 5 Mo) et stockés sous un nom
-aléatoire hors du dossier public, accès aux actes limité aux personnes concernées.
+aléatoire hors du dossier public, accès aux actes limité aux personnes concernées et aux agents (chaque
+consultation ou téléchargement par un agent est journalisé : `ACTE_CONSULTE`, `ACTE_TELECHARGE`).
+
+Codes de retour conformes au tableau 3.6 du cahier des charges (vérifiés par `tests/test_routes.py`) : connexion
+refusée **401** ; dépôt d'un justificatif avec fichier non conforme **400**, sur le mariage d'un tiers **403** ;
+traitement d'un justificatif sans la permission RG11 **403** ; création d'un agent **302** puis page des
+identifiants affichée une seule fois (non mise en cache) ; un fichier qui dépasse la limite du serveur (6 Mo)
+reçoit **413**.
 
 Variables d'environnement : `SECRET_KEY` (obligatoire en production), `DEMO_MODE=0` (désactive les données et
 l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse encodée dans le QR code des actes), `AGE_MAJORITE` (seuil de majorité en années, 18 par défaut : inscription, rattachement et fin de l'accès

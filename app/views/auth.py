@@ -53,6 +53,8 @@ def connexion():
             if chemin_interne(suivant):
                 return redirect(suivant)
             return redirect(page_accueil_pour(candidat))
+        # Authentification refusée (identifiants invalides ou compte inactif) : 401 (cahier, 3.6)
+        return render_template("auth/connexion.html", identifiant=identifiant, comptes_demo=COMPTES_DEMO), 401
     return render_template("auth/connexion.html", identifiant=identifiant, comptes_demo=COMPTES_DEMO)
 
 
