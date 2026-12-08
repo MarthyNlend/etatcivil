@@ -38,6 +38,8 @@ def create_app(config=None):
         OUTBOX_DIR=str(instance / "outbox"),
         DEMO_MODE=os.environ.get("DEMO_MODE", "1") == "1",
         BASE_URL=os.environ.get("BASE_URL", "http://127.0.0.1:5000"),   # adresse encodée dans le QR des actes
+        # RG14 : clé privée Ed25519 de l'autorité, hors du dépôt (instance/ est ignoré par Git)
+        SIGNATURE_CLE=os.environ.get("SIGNATURE_CLE", str(instance / "cle_signature.pem")),
         CSRF_ACTIF=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -49,7 +51,10 @@ def create_app(config=None):
     from . import models  # noqa: F401  (enregistre les tables)
     from .schema import mettre_a_niveau
     with app.app_context():
-        mettre_a_niveau()          # tables manquantes, évolutions du schéma, déclencheurs RG12
+        appliquees = mettre_a_niveau()   # tables manquantes, évolutions du schéma, déclencheurs RG12
+        if 2 in appliquees:              # base antérieure à RG14 : signature des actes déjà disponibles
+            from .services import signer_actes_existants
+            signer_actes_existants()
 
     app.before_request(verifier_csrf)
     app.jinja_env.globals.update(csrf_token=csrf_token, centres=utils.CENTRES)

@@ -4,3 +4,4 @@ venv/
 .venv/
 instance/
 .idea/
+*.pem

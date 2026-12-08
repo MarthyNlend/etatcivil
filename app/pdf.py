@@ -38,8 +38,10 @@ def _p(texte, style):
 
 
 def chemin_verification(acte):
-    """Chemin de la page publique de vérification : numéro et jeton aléatoire de l'acte."""
-    return f"/verification/{acte.numero_acte}/{acte.jeton_verification}"
+    """Chemin de la page publique de vérification : numéro, jeton aléatoire de l'acte et empreinte
+    SHA-256 du document imprimé (RG15), qui permet de reconnaître un document altéré ou périmé."""
+    chemin = f"/verification/{acte.numero_acte}/{acte.jeton_verification}"
+    return f"{chemin}?e={acte.empreinte_sha256}" if acte.empreinte_sha256 else chemin
 
 
 def url_verification(acte):
@@ -174,6 +176,17 @@ def _signature_et_qr(c, y, acte, lieu, agent):
     c.drawString(MARGE + taille + 22, y - 35, base)
     c.drawString(MARGE + taille + 22, y - 44, f"/verification/{acte.numero_acte}/")
     c.drawString(MARGE + taille + 22, y - 53, acte.jeton_verification)
+    # RG14 : signature numérique, horodatage UTC et empreinte imprimés sous le QR code
+    if acte.signature:
+        c.setFont("Helvetica-Bold", 6.5)
+        c.drawString(MARGE + taille + 22, y - 65,
+                     f"Signé numériquement le {acte.date_signature:%d/%m/%Y à %H:%M:%S} UTC")
+        c.setFont("Courier", 6)
+        c.drawString(MARGE + taille + 22, y - 74, "SHA-256 " + acte.empreinte_sha256[:32])
+        c.drawString(MARGE + taille + 22, y - 82, "        " + acte.empreinte_sha256[32:])
+    else:
+        c.setFont("Helvetica-Oblique", 6.5)
+        c.drawString(MARGE + taille + 22, y - 65, "Acte non encore disponible : pas encore signé.")
     xd = LARGEUR - MARGE - 190
     c.setFillColor(ENCRE)
     c.setFont("Helvetica", 9.5)

@@ -36,7 +36,17 @@ def _etape_1_jeton_verification(connexion):
                            "ON acte (jeton_verification)"))
 
 
-ETAPES = [_etape_1_jeton_verification]
+def _etape_2_signature_des_actes(connexion):
+    """RG14 : colonnes de la signature numérique. Les actes déjà disponibles sont signés au démarrage
+    suivant l'application de cette étape (create_app), une seule fois."""
+    existantes = _colonnes(connexion, "acte")
+    for nom, type_sql in (("empreinte_sha256", "VARCHAR(64)"), ("signature", "VARCHAR(100)"),
+                          ("date_signature", "DATETIME"), ("cle_signature", "VARCHAR(16)")):
+        if nom not in existantes:
+            connexion.execute(text(f"ALTER TABLE acte ADD COLUMN {nom} {type_sql}"))
+
+
+ETAPES = [_etape_1_jeton_verification, _etape_2_signature_des_actes]
 
 
 def _poser_declencheurs_journal(connexion):
@@ -48,7 +58,10 @@ def _poser_declencheurs_journal(connexion):
 
 
 def mettre_a_niveau():
-    """Crée les tables manquantes, applique les étapes en attente et vérifie les déclencheurs."""
+    """Crée les tables manquantes, applique les étapes en attente et vérifie les déclencheurs.
+
+    Retourne les numéros des étapes appliquées lors de cet appel."""
+    appliquees = []
     db.create_all()
     with db.engine.begin() as connexion:
         connexion.execute(text("CREATE TABLE IF NOT EXISTS schema_version "
@@ -59,8 +72,10 @@ def mettre_a_niveau():
             if numero not in faites:
                 etape(connexion)
                 connexion.execute(text("INSERT INTO schema_version (version) VALUES (:v)"), {"v": numero})
+                appliquees.append(numero)
         if connexion.dialect.name == "sqlite":
             _poser_declencheurs_journal(connexion)
+    return appliquees
 
 
 def reconstruire():

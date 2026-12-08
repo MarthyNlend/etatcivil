@@ -2,20 +2,33 @@
 {% from "partials/macros.html" import i %}
 {% block titre %}Vérification d'un acte{% endblock %}
 {% block contenu %}
-{% if acte %}
+{# RG15 : trois verdicts (authentique, altéré, inconnu). Aucune donnée personnelle, quel que soit le verdict. #}
+{% if resultat == "AUTHENTIQUE" %}
   <div class="modale-icone SUCCES">{{ i('bouclier') }}</div>
   <h1>Acte authentique</h1>
-  <p class="muted">Ce numéro correspond à un acte établi et disponible dans l'application de gestion de l'état civil.</p>
+  <p class="muted">{{ explication }}</p>
+{% elif resultat == "ALTERE" %}
+  <div class="modale-icone ALERTE">{{ i('alerte') }}</div>
+  <h1>Acte altéré</h1>
+  <p class="muted">{{ explication }} Le document présenté ne doit pas être accepté : demandez au titulaire
+    de télécharger l'acte en vigueur depuis son espace.</p>
+{% else %}
+  <div class="modale-icone ERREUR">{{ i('x') }}</div>
+  <h1>Acte inconnu</h1>
+  <p class="muted">Aucun acte disponible ne correspond au numéro <strong>{{ numero }}</strong> et au code de
+    vérification présentés. Le document ne peut pas être authentifié.</p>
+{% endif %}
+{% if acte %}
   <div class="carte"><dl class="dl">
     <dt>Numéro</dt><dd>{{ acte.numero_acte }}</dd>
     <dt>Type</dt><dd>{{ acte.libelle_type }}</dd>
     <dt>Établi le</dt><dd>{{ acte.date_etablissement|date_fr }}</dd>
+    {% if acte.date_signature %}<dt>Signé le</dt><dd>{{ acte.date_signature.strftime('%d/%m/%Y à %H:%M:%S') }} UTC</dd>{% endif %}
+    {% if acte.empreinte_sha256 %}<dt>Empreinte SHA-256</dt><dd class="mono petit">{{ acte.empreinte_sha256 }}</dd>{% endif %}
   </dl></div>
-  <div class="encadre petit">{{ i('cadenas') }} Aucune donnée personnelle n'est affichée sur cette page. Comparez ces informations avec celles du document présenté.</div>
-{% else %}
-  <div class="modale-icone ERREUR">{{ i('x') }}</div>
-  <h1>Acte introuvable</h1>
-  <p class="muted">Aucun acte disponible ne correspond au numéro <strong>{{ numero }}</strong>. Le document présenté ne peut pas être authentifié.</p>
+  <div class="encadre petit">{{ i('cadenas') }} Aucune donnée personnelle n'est affichée sur cette page.
+    Comparez l'empreinte ci-dessus avec celle imprimée sur le document.
+    <a href="{{ url_for('auth.cle_publique') }}">Clé publique de l'autorité</a>.</div>
 {% endif %}
 <a class="btn bloc secondaire" href="{{ url_for('auth.index') }}">Aller à l'application</a>
 {% endblock %}

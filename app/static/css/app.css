@@ -27,6 +27,7 @@ h3 { font-size: 16px; margin: 0 0 8px; }
 p { margin: 0 0 12px; }
 .muted { color: var(--texte-2); }
 .petit { font-size: 14px; }
+.mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; overflow-wrap: anywhere; }
 svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 :focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

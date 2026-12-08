@@ -203,7 +203,12 @@ def rejeter_demande(demande, agent, motif):
 # PDF des actes
 # ----------------------------------------------------------------------------
 def ecrire_pdf(acte):
+    """Archive le PDF de l'acte. Un acte disponible est d'abord (re)signé (RG14) : le PDF imprime
+    l'empreinte et le QR code la transporte, ils doivent donc correspondre au contenu en vigueur."""
     from .pdf import generer_pdf_acte
+    from .signature import signer_acte
+    if acte.disponible:
+        signer_acte(acte)
     dossier = current_app.config["ACTES_DIR"]
     os.makedirs(dossier, exist_ok=True)
     contenu = generer_pdf_acte(acte)
@@ -212,6 +217,31 @@ def ecrire_pdf(acte):
         f.write(contenu)
     acte.chemin_pdf = chemin
     return contenu
+
+
+def signer_actes_existants():
+    """Migration RG14 : signe les actes disponibles qui ne l'ont jamais été (appelé une seule fois)."""
+    from .models import Acte
+    from .signature import signer_acte
+    actes = Acte.query.filter(Acte.disponible.is_(True), Acte.signature.is_(None)).all()
+    for acte in actes:
+        signer_acte(acte)        # le PDF est régénéré à chaque téléchargement : seule la signature manque
+    db.session.commit()
+    return len(actes)
+
+
+def actualiser_actes_apres_justificatif(justificatif, dissous):
+    """Mentions marginales ajoutées par un justificatif validé : nouvelle signature des actes concernés.
+
+    Divorce ou décès : actes des mariages dissous. Décès : en outre, acte de naissance du défunt
+    (mention « décédé(e) »)."""
+    from .models import ActeNaissance, TypeJustificatif
+    actes = [m.acte for m in dissous if m.acte is not None]
+    if justificatif.type == TypeJustificatif.DECES:
+        actes += ActeNaissance.query.filter_by(personne_id=justificatif.defunt_id).all()
+    for acte in actes:
+        ecrire_pdf(acte)
+    return actes
 
 
 # ----------------------------------------------------------------------------

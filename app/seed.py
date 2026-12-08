@@ -12,13 +12,14 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 from .extensions import db
-from .models import (ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau, Demande,
+from .models import (Acte, ActeMariage, ActeNaissance, AgentEtatCivil, Citoyen, Creneau, Demande,
                      DemandeMariage, DemandeNaissance, EntreeJournalAdmin, EntreeJournalAgent,
                      EtatMariage, Justificatif, Mariage, Permission, Personne, RegimeMatrimonial,
                      RendezVous, Sexe, StatutDemande, StatutJustificatif, StatutRdv,
                      SuperAdministrateur, TypeJustificatif, Utilisateur,
                      PERMISSION_VALIDER_JUSTIFICATIF)
 from .services import ecrire_pdf, ouvrir_creneaux
+from .signature import signer_acte
 
 MDP_CITOYEN = "Citoyen@2026"
 MDP_AGENT = "Agent@2026"
@@ -257,4 +258,9 @@ def seed():
         EntreeJournalAgent(auteur=thomas, action="FORMALITES_VERIFIEES", details="Demande MAR-2026-000412",
                            horodatage=_jours(1)),
     ])
+    # RG14 : les actes historiques de démonstration sont créés disponibles ; ils sont signés comme
+    # tout acte rendu disponible, une fois toutes les données (mentions, décès) en place.
+    db.session.flush()
+    for acte in Acte.query.filter(Acte.disponible.is_(True), Acte.signature.is_(None)).all():
+        signer_acte(acte)
     db.session.commit()

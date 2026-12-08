@@ -158,7 +158,8 @@ class TestVerificationEtTelechargement(BaseTest):
 
     def test_le_qr_code_encode_le_jeton(self):
         acte = self.acte()
-        self.assertTrue(url_verification(acte).endswith(f"/verification/{acte.numero_acte}/{acte.jeton_verification}"))
+        self.assertTrue(url_verification(acte).endswith(
+            f"/verification/{acte.numero_acte}/{acte.jeton_verification}?e={acte.empreinte_sha256}"))
 
     def test_le_telechargement_n_ecrit_rien(self):
         acte = self.acte("AM-2015-000832")
@@ -192,6 +193,7 @@ class TestMiseANiveauDuSchema(unittest.TestCase):
             "TESTING": True, "CSRF_ACTIF": False, "SECRET_KEY": "test", "HASH_METHODE": "pbkdf2:sha256:1000",
             "SQLALCHEMY_DATABASE_URI": "sqlite:///" + self.chemin,
             "UPLOAD_DIR": self.dossier + "/j", "ACTES_DIR": self.dossier + "/a", "OUTBOX_DIR": self.dossier + "/o",
+            "SIGNATURE_CLE": self.dossier + "/cle.pem",
         })
         with app.app_context():
             db.engine.dispose()
@@ -228,6 +230,35 @@ class TestMiseANiveauDuSchema(unittest.TestCase):
         self.assertIn("jeton_verification", colonnes)
         (jeton,), = self.executer("SELECT jeton_verification FROM acte WHERE numero_acte='AN-2000-000001'")
         self.assertTrue(jeton and len(jeton) >= 16)
+
+    def _base_anterieure_a_rg14(self):
+        """Base créée avant RG14 : acte disponible, sans les colonnes de signature."""
+        self.app()
+        self.executer("INSERT INTO acte (numero_acte, type, date_etablissement, disponible, jeton_verification) "
+                      "VALUES ('AN-2000-000002', 'naissance', '2000-01-01', 1, 'jeton-ancien-0002')")
+        retirees = {"empreinte_sha256", "signature", "date_signature", "cle_signature"}
+        colonnes = ", ".join(c[1] for c in self.executer("PRAGMA table_info(acte)") if c[1] not in retirees)
+        self.executer(f"CREATE TABLE acte_ancienne AS SELECT {colonnes} FROM acte")
+        self.executer("DROP TABLE acte")
+        self.executer("ALTER TABLE acte_ancienne RENAME TO acte")
+        self.executer("DELETE FROM schema_version WHERE version = 2")
+
+    def test_migration_rg14_signe_les_actes_deja_disponibles(self):
+        self._base_anterieure_a_rg14()
+        self.app()
+        (empreinte, signature), = self.executer(
+            "SELECT empreinte_sha256, signature FROM acte WHERE numero_acte='AN-2000-000002'")
+        self.assertRegex(empreinte, r"^[0-9a-f]{64}$")
+        self.assertTrue(signature)
+
+    def test_une_signature_effacee_n_est_jamais_regeneree_automatiquement(self):
+        """Sinon, effacer la signature d'un acte falsifié suffirait à le faire signer au redémarrage."""
+        self._base_anterieure_a_rg14()
+        self.app()
+        self.executer("UPDATE acte SET signature = NULL WHERE numero_acte='AN-2000-000002'")
+        self.app()
+        (signature,), = self.executer("SELECT signature FROM acte WHERE numero_acte='AN-2000-000002'")
+        self.assertIsNone(signature)
 
     def test_la_reinitialisation_repose_les_declencheurs(self):
         from app.schema import reconstruire

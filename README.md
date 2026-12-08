@@ -68,10 +68,16 @@ liste et détail des demandes de l'agent (`/agent/demandes?sel=<id>`, maquettes 
   épouse, mariage), **mentions marginales** (par exemple « Dissous par divorce le … »), lieu et date, officier d'état
   civil, filigrane « Copie numérique » et **QR code de vérification**.
 - **Aperçu à l'écran** (bouton *Voir*) : même présentation que le PDF, avec boutons *Imprimer* et *Télécharger le PDF*.
-- **Vérification d'authenticité** : le QR code ouvre `/verification/<numéro>/<jeton>`, une page publique qui
-  confirme l'existence de l'acte (numéro, type, date) **sans afficher aucune donnée personnelle**. Le jeton,
-  aléatoire et propre à chaque acte, est imprimé sous le QR code : les numéros d'actes étant séquentiels, le
-  numéro seul ne suffit pas (il permettrait d'énumérer les actes existants). Pour que le QR code
+- **Signature numérique (RG14)** : quand un acte est rendu disponible, son contenu (les rubriques imprimées) est
+  mis sous forme canonique, son **empreinte SHA-256** est calculée, puis le message « empreinte | numéro |
+  horodatage UTC » est signé avec la **clé privée Ed25519** de l'autorité (`app/signature.py`). L'empreinte et la
+  date de signature sont imprimées sous le QR code. Une mention marginale (divorce, décès) entraîne une nouvelle
+  signature : l'ancien PDF devient périmé.
+- **Vérification d'authenticité (RG15)** : le QR code ouvre `/verification/<numéro>/<jeton>?e=<empreinte>`, une
+  page publique à trois verdicts, **sans aucune donnée personnelle** :
+  *authentique* ; *altéré* (signature invalide, données modifiées après signature, ou document présenté différent
+  de l'acte en vigueur) ; *inconnu* (404). Le jeton aléatoire empêche d'énumérer les actes à partir de leurs
+  numéros séquentiels. La clé publique est publiée sur `/verification/cle-publique.pem`. Pour que le QR code
   fonctionne sur un autre appareil, définir `BASE_URL` (par exemple `BASE_URL=http://192.168.1.20:5000`).
 
 ## Comptes de démonstration
@@ -162,7 +168,10 @@ contrôle des rôles sur chaque route, fichiers déposés contrôlés (extension
 aléatoire hors du dossier public, accès aux actes limité aux personnes concernées.
 
 Variables d'environnement : `SECRET_KEY` (obligatoire en production), `DEMO_MODE=0` (désactive les données et
-l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse encodée dans le QR code des actes).
+l'encadré des comptes de démonstration), `HOST`, `PORT`, `BASE_URL` (adresse encodée dans le QR code des actes), `SIGNATURE_CLE` (clé privée Ed25519
+de signature des actes ; par défaut `instance/cle_signature.pem`, créée au premier lancement avec les droits
+0600). **La clé privée ne doit jamais être versionnée** (`instance/` et `*.pem` sont ignorés par Git) ; la
+perdre rend les signatures existantes invérifiables, il faut donc la sauvegarder.
 
 ## Choix de conception à valider avec l'équipe
 

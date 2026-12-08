@@ -4,13 +4,14 @@ import re
 import secrets
 from datetime import date
 
-from flask import (Blueprint, current_app, flash, redirect, render_template, request, session,
-                   url_for)
+from flask import (Blueprint, Response, current_app, flash, redirect, render_template, request,
+                   session, url_for)
 
 from ..extensions import db
 from ..models import AGE_MINIMAL, Acte, Citoyen, Personne, Rattachement, Sexe, Utilisateur
 from ..security import page_accueil_pour, utilisateur_courant
 from ..services import envoyer_email_simule
+from ..signature import cle_publique_pem, verifier_acte
 from ..utils import cni_valide, meme_nom, nettoyer_cni, parse_date, texte
 
 bp = Blueprint("auth", __name__)
@@ -179,18 +180,31 @@ def inscription():
     return render_template("auth/inscription.html", form=donnees, erreurs=erreurs, etape=etape)
 
 
+@bp.route("/verification/cle-publique.pem")
+def cle_publique():
+    """Clé publique de l'autorité : permet à un tiers de vérifier une signature hors de l'application."""
+    return Response(cle_publique_pem(), mimetype="application/x-pem-file",
+                    headers={"Content-Disposition": 'inline; filename="cle-publique-etat-civil.pem"'})
+
+
 @bp.route("/verification/<numero>", defaults={"jeton": None})
 @bp.route("/verification/<numero>/<jeton>")
 def verification(numero, jeton):
-    """Vérification publique de l'authenticité d'un acte (QR code du PDF).
+    """Vérification publique de l'authenticité d'un acte (QR code du PDF, RG15).
 
     Le numéro d'acte est séquentiel : seul, il permettrait d'énumérer les actes existants. La page
-    exige donc aussi le jeton aléatoire imprimé dans le QR code. Aucune donnée personnelle n'est
-    affichée : seulement le numéro, le type et la date d'établissement."""
+    exige donc aussi le jeton aléatoire imprimé dans le QR code. Le paramètre « e » porte l'empreinte
+    SHA-256 du document présenté. Trois résultats : authentique, altéré (200) ou inconnu (404).
+    Aucune donnée personnelle n'est affichée : seulement le numéro, le type et les dates."""
     numero = texte(numero, 30)
     acte = None
     if jeton:
         candidat = Acte.query.filter_by(numero_acte=numero, disponible=True).first()
         if candidat is not None and hmac.compare_digest(candidat.jeton_verification, texte(jeton, 32)):
             acte = candidat
-    return render_template("auth/verification.html", acte=acte, numero=numero), (200 if acte else 404)
+    if acte is None:
+        return render_template("auth/verification.html", resultat="INCONNU", acte=None, numero=numero), 404
+    empreinte = request.args.get("e")
+    resultat, explication = verifier_acte(acte, empreinte[:64] if empreinte is not None else None)
+    return render_template("auth/verification.html", resultat=resultat, explication=explication,
+                           acte=acte, numero=numero)

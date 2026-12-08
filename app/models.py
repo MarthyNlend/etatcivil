@@ -465,6 +465,11 @@ class Acte(db.Model):
     disponible = db.Column(db.Boolean, nullable=False, default=False)
     # Jeton aléatoire encodé dans le QR code : le numéro seul (séquentiel) ne permet pas la vérification.
     jeton_verification = db.Column(db.String(32), unique=True, nullable=False, default=generer_jeton)
+    # RG14 : empreinte SHA-256 du contenu, signature Ed25519 et horodatage UTC (voir signature.py)
+    empreinte_sha256 = db.Column(db.String(64))
+    signature = db.Column(db.String(100))
+    date_signature = db.Column(db.DateTime)
+    cle_signature = db.Column(db.String(16))
     demande_id = db.Column(db.Integer, db.ForeignKey("demande.id"), unique=True)
     __mapper_args__ = {"polymorphic_on": type, "polymorphic_identity": "acte"}
 

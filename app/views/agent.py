@@ -11,7 +11,7 @@ from ..models import (ActeNaissance, AgentEtatCivil, Creneau, Demande, DemandeMa
                       Rattachement, RendezVous, StatutDemande, StatutJustificatif, StatutRattachement,
                       StatutRdv)
 from ..security import role_requis, utilisateur_courant
-from ..services import (ErreurMetier, ecrire_pdf, journaliser, notifier, ouvrir_creneaux, rejeter_demande,
+from ..services import (ErreurMetier, actualiser_actes_apres_justificatif, ecrire_pdf, journaliser, notifier, ouvrir_creneaux, rejeter_demande,
                         rendre_disponible, valider_dossier, verifier_formalites)
 from ..utils import parse_date, parse_heure, texte
 
@@ -243,9 +243,7 @@ def justificatif_traiter(justificatif_id):
             if not request.form.get("original_verifie"):
                 raise ErreurMetier("Cochez la case pour confirmer la vérification du document.")
             dissous = j.valider(agent)
-            for m in dissous:
-                if m.acte is not None:
-                    ecrire_pdf(m.acte)          # archive mise à jour : mention marginale de dissolution
+            actualiser_actes_apres_justificatif(j, dissous)   # mentions marginales : nouvelle signature (RG14)
             journaliser(agent, "JUSTIFICATIF_VALIDE",
                         f"{j.type.name} · mariage(s) {', '.join(m.numero for m in dissous)} → {j.mariage.etat.value}")
             for m in dissous:
