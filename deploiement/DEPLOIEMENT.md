@@ -30,10 +30,26 @@ bash deploiement/regler.sh
 ```
 bash deploiement/deployer.sh
 ```
+```
+bash deploiement/deployer.sh --superadmin NOM "Prénoms"
+```
 
 `regler.sh` écrit `.env` (droits 600) : domaine, `SECRET_KEY` engendrée,
-mode démonstration. Relancé, il conserve la clé. Sans démonstration :
-`DEMO_MODE=0 bash deploiement/regler.sh`.
+et `DEMO_MODE=0` : **aucune donnée de démonstration**, ni comptes ni
+encadré sur la page de connexion. Relancé, il conserve la clé.
+
+La base démarre vide, avec le seul référentiel des permissions (RG11).
+`--superadmin` crée **l'unique** super administrateur : identifiant
+`ADM-xxxx` et mot de passe de 16 caractères engendrés, **affichés une
+seule fois** dans le terminal, écrits nulle part. Mot de passe perdu :
+
+```
+bash deploiement/deployer.sh --superadmin --reinitialiser ADM-1234
+```
+
+Ensuite, depuis l'interface : le super administrateur crée les agents et
+leur attribue la permission de valider les justificatifs ; les agents
+ouvrent les créneaux de rendez-vous dans leur agenda.
 
 `deployer.sh` contrôle `.env`, le DNS et le frontal, construit l'image,
 attend que l'application soit saine, dépose `etatcivil.caddy` dans les
@@ -46,6 +62,7 @@ sites du frontal et recharge Caddy **sans interruption**.
 | `bash deploiement/deployer.sh --etat` | relevé : service, HTTPS, journaux |
 | `bash deploiement/deployer.sh --sauvegarde` | archive base + clé + fichiers |
 | `bash deploiement/deployer.sh --retirer` | dépublier et arrêter, données gardées |
+| `bash deploiement/deployer.sh --superadmin …` | créer ou réinitialiser le super administrateur |
 | `git pull && bash deploiement/deployer.sh` | mettre à jour |
 
 Le code vit dans l'image : après un `git pull`, il faut **reconstruire**
@@ -60,8 +77,9 @@ Le code vit dans l'image : après un `git pull`, il faut **reconstruire**
   données personnelles.
 - **Le volume** `etatcivil_instance` porte toutes les données. Jamais de
   `docker compose down -v`.
-- **Mode démonstration** : les comptes du README ont des mots de passe
-  publics. Pour une ouverture réelle : `DEMO_MODE=0`, sur une base vierge.
+- **Jamais de démonstration en ligne** : `DEMO_MODE=1` verserait les
+  comptes du README, aux mots de passe publics. `reinitialiser.py`, qui
+  efface la base, n'est volontairement pas dans l'image.
 - **Un seul processus gunicorn** (quatre fils) : SQLite n'admet qu'un
   écrivain, et la mise à niveau du schéma au démarrage n'est pas protégée
   contre des processus concurrents. Pour davantage de charge : PostgreSQL.

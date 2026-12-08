@@ -15,7 +15,9 @@ COPY requirements.txt .
 RUN pip install --only-binary=:all: -r requirements.txt
 
 COPY app ./app
-COPY wsgi.py run.py reinitialiser.py ./
+# reinitialiser.py est exclu à dessein : il efface la base et y verse la
+# démonstration. Rien dans l'image ne doit pouvoir le faire en production.
+COPY wsgi.py run.py creer_superadmin.py ./
 
 # instance/ : base SQLite, clé de signature, justificatifs, actes, journaux.
 # Monté en volume ; à sa création, Docker y recopie ces droits.

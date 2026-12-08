@@ -11,7 +11,7 @@ services:
     environment:
       SECRET_KEY: ${SECRET_KEY:?définissez SECRET_KEY dans .env}
       BASE_URL: https://${DOMAINE:?définissez DOMAINE dans .env}
-      DEMO_MODE: ${DEMO_MODE:-1}
+      DEMO_MODE: ${DEMO_MODE:-0}     # 0 : aucune donnée de démonstration
       AGE_MAJORITE: ${AGE_MAJORITE:-18}
     volumes:
       - instance:/app/instance     # base, clé de signature : À SAUVEGARDER

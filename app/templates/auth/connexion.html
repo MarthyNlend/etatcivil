@@ -10,7 +10,7 @@
   {{ csrf() }}
   <div class="champ">
     <label for="login">Identifiant</label>
-    <span class="aide" id="aide-login">Par exemple CIT-48213 ou AGT-2041</span>
+    <span class="aide" id="aide-login">{% if demo_mode %}Par exemple CIT-48213 ou AGT-2041{% else %}Celui reçu à la création de votre compte (CIT-…, AGT-… ou ADM-…){% endif %}</span>
     <input id="login" name="login" value="{{ identifiant }}" autocomplete="username" autocapitalize="characters" required
            aria-describedby="aide-login" data-msg-requis="Saisissez votre identifiant.">
   </div>

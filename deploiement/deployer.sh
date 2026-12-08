@@ -5,6 +5,10 @@
 #     bash deploiement/deployer.sh --etat        relevé, sans rien changer
 #     bash deploiement/deployer.sh --sauvegarde  archive de la base et de la clé
 #     bash deploiement/deployer.sh --retirer     dépublier et arrêter (données gardées)
+#     bash deploiement/deployer.sh --superadmin NOM "Prénoms"
+#                                                créer le super administrateur
+#     bash deploiement/deployer.sh --superadmin --reinitialiser ADM-1234
+#                                                nouveau mot de passe
 #
 # Depuis n'importe où ; idempotent. Ne touche jamais aux autres applications.
 set -euo pipefail
@@ -137,6 +141,26 @@ s.backup(d); d.close(); s.close()'
     echo "  copiez-la HORS du serveur, puis effacez-la ici."
 }
 
+superadmin() {
+    charger_env
+    titre "Super administrateur"
+    # Identifiants affichés ici seulement : la sortie d'un « exec » ne va pas
+    # dans les journaux du conteneur.
+    composer exec -T etatcivil python creer_superadmin.py "$@"
+}
+
+rappel_superadmin() {
+    local n
+    n=$(composer exec -T etatcivil python -c 'from wsgi import fabriquer
+from app.models import SuperAdministrateur
+with fabriquer().app_context(): print(SuperAdministrateur.query.count())' \
+        2>/dev/null | tail -n 1)
+    if [ "$n" = 0 ]; then
+        titre "Aucun super administrateur"
+        echo "  bash deploiement/deployer.sh --superadmin NOM \"Prénoms\""
+    fi
+}
+
 retirer() {
     charger_env
     titre "Retrait"
@@ -149,10 +173,11 @@ retirer() {
 }
 
 case "${1:-}" in
-    "")           verifier; demarrer; publier; etat ;;
+    "")           verifier; demarrer; publier; etat; rappel_superadmin ;;
     --etat)       etat ;;
     --sauvegarde) sauvegarder ;;
     --retirer)    retirer ;;
-    -h|--help)    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    --superadmin) shift; superadmin "$@" ;;
+    -h|--help)    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)            rouge "Argument inconnu : $1"; exit 1 ;;
 esac

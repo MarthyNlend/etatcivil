@@ -16,6 +16,7 @@ import os
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app import create_app
+from app.amorcage import poser_referentiel
 from app.seed import seed_si_vide
 
 CLE_DE_DEVELOPPEMENT = "cle-de-developpement-a-changer-en-production"
@@ -41,8 +42,13 @@ def fabriquer(config=None):
     verifier_environnement()
     app = create_app(config)
     with app.app_context():
-        if app.config["DEMO_MODE"] and seed_si_vide():
-            print("Base de démonstration créée (comptes sur la page de connexion).", flush=True)
+        if app.config["DEMO_MODE"]:
+            if seed_si_vide():
+                print("Base de démonstration créée (comptes sur la page de connexion).", flush=True)
+        else:
+            # Production : aucune donnée de démonstration, seulement le référentiel des permissions.
+            # Le super administrateur se crée à part : python creer_superadmin.py NOM "Prénoms".
+            poser_referentiel()
     # Derrière le frontal Caddy : le protocole d'origine (https) et l'adresse du visiteur arrivent par
     # les en-têtes X-Forwarded-*. Sans cela, l'application se croirait en http, et la détection des
     # liens cassés (incidents.py compare le référent à request.host_url) ne reconnaîtrait jamais ses

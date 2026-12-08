@@ -3,7 +3,7 @@
 #
 #     bash deploiement/regler.sh                     domaine par défaut
 #     bash deploiement/regler.sh etat.exemple.cm     autre domaine
-#     DEMO_MODE=0 bash deploiement/regler.sh         sans comptes de démonstration
+#     DEMO_MODE=1 bash deploiement/regler.sh         avec la démonstration
 #
 # Relancé, il CONSERVE la SECRET_KEY existante : la changer déconnecterait
 # tout le monde. Les autres valeurs existantes servent de défaut.
@@ -32,7 +32,7 @@ if ! [[ "$domaine" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
 fi
 
 demo="${DEMO_MODE:-$(existant DEMO_MODE)}"
-demo="${demo:-1}"
+demo="${demo:-0}"
 case "$demo" in 0|1) ;; *) echo "DEMO_MODE vaut 0 ou 1." >&2; exit 1;; esac
 
 majorite="$(existant AGE_MAJORITE)"

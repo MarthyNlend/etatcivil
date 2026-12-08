@@ -4,7 +4,11 @@ import tempfile
 import unittest
 from unittest import mock
 
+import creer_superadmin
 import wsgi
+from app.amorcage import (AmorcageImpossible, creer_super_administrateur, poser_referentiel,
+                          reinitialiser_mot_de_passe)
+from app.extensions import db
 
 CLE = "a" * 64
 
@@ -65,6 +69,70 @@ class TestFabrication(unittest.TestCase):
         self.app.test_client().get("/_essai_protocole", headers={
             "X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.7"})
         self.assertEqual(vu, {"schema": "https", "adresse": "203.0.113.7"})
+
+
+class TestProductionSansDemonstration(unittest.TestCase):
+    """DEMO_MODE=0 : ni compte ni donnée de démonstration, mais le référentiel RG11 et un super administrateur."""
+
+    def setUp(self):
+        config = _config()
+        config["DEMO_MODE"] = False
+        config["CSRF_ACTIF"] = False
+        environnement = {"SECRET_KEY": CLE, "BASE_URL": "https://etatcivil.exemple.cm"}
+        with mock.patch.dict(os.environ, environnement):
+            self.app = wsgi.fabriquer(config)
+        self.contexte = self.app.app_context()
+        self.contexte.push()
+
+    def tearDown(self):
+        self.contexte.pop()
+
+    def test_base_vide_sauf_referentiel(self):
+        from app.models import Permission, PERMISSION_VALIDER_JUSTIFICATIF, Personne, Utilisateur
+        self.assertEqual(Utilisateur.query.count(), 0)
+        self.assertEqual(Personne.query.count(), 0)
+        self.assertEqual([p.code for p in Permission.query.all()], [PERMISSION_VALIDER_JUSTIFICATIF])
+        self.assertEqual(poser_referentiel(), [])          # idempotent
+
+    def test_page_de_connexion_sans_comptes_de_demonstration(self):
+        page = self.app.test_client().get("/connexion").get_data(as_text=True)
+        for trace in ("ADM-0001", "AGT-2041", "AGT-2057", "CIT-48213", "Admin@2026", "Agent@2026",
+                      "Citoyen@2026", "Comptes de démonstration"):
+            self.assertNotIn(trace, page)
+
+    def test_super_administrateur_cree_une_seule_fois(self):
+        login, mot_de_passe = creer_super_administrateur("essomba", "Paul")
+        self.assertRegex(login, r"^ADM-\d{4}$")
+        self.assertEqual(len(mot_de_passe), 16)
+        with self.assertRaises(AmorcageImpossible):
+            creer_super_administrateur("AUTRE", "Personne")
+        from app.models import SuperAdministrateur
+        admin = SuperAdministrateur.query.one()
+        self.assertEqual(admin.nom, "ESSOMBA")
+        self.assertTrue(admin.verifier_mot_de_passe(mot_de_passe))
+        reponse = self.app.test_client().post("/connexion", data={"login": login, "mot_de_passe": mot_de_passe})
+        self.assertEqual(reponse.status_code, 302)
+
+    def test_nom_obligatoire(self):
+        with self.assertRaises(AmorcageImpossible):
+            creer_super_administrateur(" ", "Paul")
+
+    def test_reinitialisation_du_mot_de_passe(self):
+        login, ancien = creer_super_administrateur("ESSOMBA", "Paul")
+        from app.models import SuperAdministrateur
+        SuperAdministrateur.query.one().desactiver()
+        db.session.commit()
+        _, nouveau = reinitialiser_mot_de_passe(login.lower())
+        admin = SuperAdministrateur.query.one()
+        self.assertTrue(admin.verifier_mot_de_passe(nouveau))
+        self.assertFalse(admin.verifier_mot_de_passe(ancien))
+        self.assertTrue(admin.est_actif)
+        with self.assertRaises(AmorcageImpossible):
+            reinitialiser_mot_de_passe("ADM-0000")
+
+    def test_commande_usage_incorrect(self):
+        self.assertEqual(creer_superadmin.main([]), 2)
+        self.assertEqual(creer_superadmin.main(["--inconnu", "x"]), 2)
 
 
 if __name__ == "__main__":
